@@ -520,7 +520,7 @@ void main() {
       await echo.start();
       final rig = _rig(targetPort: () => echo.port, idle: const Duration(milliseconds: 150));
       final info = await rig.host.open(const PortForward('localhost', 4999, machineName: 'm'));
-      await Future<void>.delayed(const Duration(milliseconds: 450));
+      await eventually(() => rig.host.livePorts.isEmpty, timeout: _idleStopBound, reason: 'the listener to stop idle');
       await expectLater(Socket.connect(InternetAddress.loopbackIPv4, info.port), throwsA(isA<SocketException>()));
       expect(rig.host.livePorts, isEmpty);
       final back = await rig.host.open(const PortForward('localhost', 4999, machineName: 'm'));
@@ -551,7 +551,8 @@ void main() {
     test('an open connection keeps the listener up past the idle time', () async {
       final echo = _Echo();
       await echo.start();
-      final rig = _rig(targetPort: () => echo.port, idle: const Duration(milliseconds: 150));
+      // Idle time only has to outlast the sign-in and the connect on a busy runner (150 ms did not).
+      final rig = _rig(targetPort: () => echo.port, idle: const Duration(seconds: 1));
       final info = await rig.host.open(PortForward('localhost', echo.port, machineName: 'm'));
       final cookie = await _signIn(info);
       final conn = await _Conn.open(info.port);
@@ -559,7 +560,8 @@ void main() {
       conn.socket.add(latin1.encode(head));
       final arrived = _arrives(head, cookie).length;
       await conn.waitFor(arrived);
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      // Past the idle time, on purpose: the open connection is what keeps it up.
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
       conn.socket.add(latin1.encode('later'));
       expect(latin1.decode((await conn.waitFor(arrived + 5)).sublist(arrived)), 'later');
       await conn.socket.close();
