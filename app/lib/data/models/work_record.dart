@@ -291,11 +291,16 @@ class WorkRecord {
   // does not send the phone; `work handoff` moves both, so the record suffices.
   // Records written before denkit stored the address hold hc's whole JSON
   // there: anything that is not an address (`t69`) names no lead.
-  String? get leadTerminal =>
-      switch (laneParent == null && _json['lead'] is Map ? _text((_json['lead'] as Map)['terminal']) : null) {
-        final t? when RegExp(r'^[A-Za-z0-9._:/-]{1,64}$').hasMatch(t) => t,
-        _ => null,
-      };
+  // `lead.terminal` is a terminal of `lead.machine`; records sync through
+  // hubs, so the feed says `lead_here: false` when that is another machine
+  // (only `work` knows this machine's hc name: a client distro on Windows and
+  // on the Mac share a hostname), and then no pane here is the lead.
+  String? get leadTerminal => switch (laneParent == null && _json['lead'] is Map && _json['lead_here'] != false
+      ? _text((_json['lead'] as Map)['terminal'])
+      : null) {
+    final t? when RegExp(r'^[A-Za-z0-9._:/-]{1,64}$').hasMatch(t) => t,
+    _ => null,
+  };
 
   /// The OpenSpec changes the record is linked to.
   List<String> get openspec => [
