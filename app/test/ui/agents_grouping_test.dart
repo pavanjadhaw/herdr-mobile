@@ -868,6 +868,14 @@ void main() {
         },
       );
       final prNoTasks = rec('n', extra: {'status': 'active', 'pr': openPr});
+      Map<String, Object?> parked(Map<String, Object?> pr) => {
+        'status': 'parked',
+        'pr': {...openPr, ...pr},
+        'progress': {...allDone, 'done': 2},
+      };
+      final greenParked = rec('g', extra: parked({'ci': 'pass'}));
+      final greenDraft = rec('gd', extra: parked({'ci': 'pass', 'draft': true}));
+      final greenConflict = rec('gc', extra: parked({'ci': 'pass', 'conflict': true}));
       final over = rec('d', extra: {'status': 'done', 'pr': openPr, 'progress': allDone});
       final layout = boardLayout(
         [
@@ -876,6 +884,9 @@ void main() {
           row('pw', AgentStatus.working, work: rec('pw', extra: {'status': 'review'})),
           row('o', AgentStatus.idle, work: prOpenTasks),
           row('n', AgentStatus.idle, work: prNoTasks),
+          row('g', AgentStatus.idle, work: greenParked),
+          row('gd', AgentStatus.idle, work: greenDraft),
+          row('gc', AgentStatus.idle, work: greenConflict),
           row('d', AgentStatus.idle, work: over),
         ],
         const [],
@@ -883,7 +894,17 @@ void main() {
         now: noon,
       );
       final words = {for (final l in boardEntries(layout).whereType<AgentLine>()) l.agent.key: l.word};
-      expect(words, {'r': 'in review', 'p': 'in review', 'pw': null, 'o': null, 'n': 'in review', 'd': null});
+      expect(words, {
+        'r': 'in review',
+        'p': 'in review',
+        'pw': null,
+        'o': null,
+        'n': 'in review',
+        'g': 'in review',
+        'gd': null,
+        'gc': null,
+        'd': null,
+      });
     });
 
     test('one row per lane saying its state, and the header counts running lanes', () {
