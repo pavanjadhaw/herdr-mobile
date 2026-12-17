@@ -210,7 +210,7 @@ class FleetRepository extends ChangeNotifier {
           ),
     ];
     out.sort((a, b) {
-      final byStatus = a.pane.status.attentionRank.compareTo(b.pane.status.attentionRank);
+      final byStatus = a.status.attentionRank.compareTo(b.status.attentionRank);
       if (byStatus != 0) return byStatus;
       final byMachine = a.machine.profile.label.compareTo(b.machine.profile.label);
       return byMachine != 0 ? byMachine : a.pane.id.compareTo(b.pane.id);

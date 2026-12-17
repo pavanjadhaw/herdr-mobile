@@ -218,6 +218,11 @@ class WorkRecord {
   /// `active`, `idle`, `blocked`, `review` or `done`.
   String get status => _text(_json['status']) ?? '';
 
+  /// [status] as the person reads it: `blocked` is an agent waiting on them
+  /// (`work set status=blocked next='<question>'`), so it says `needs you`, as
+  /// on the desktop.
+  String get statusWord => status == 'blocked' ? 'needs you' : status;
+
   /// The work is over, the desktop's rule for "close done work": status done
   /// or review, its PR merged or closed, or every task ticked.
   bool get finished {

@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../data/models/herdr_models.dart';
 import '../../../data/models/machine_layout.dart';
 import '../../../data/repositories/agent_screens.dart';
+import '../../../data/repositories/fleet_repository.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/words/agent_names.dart';
 import '../../../data/words/where_line.dart';
@@ -108,6 +110,9 @@ class MachinePaneRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final agent = pane.agent;
+    // The board's status, a blocked work record included.
+    final work = context.read<FleetRepository?>()?.work.recordFor(machine.profile.id, pane.cwd);
+    final status = FleetAgent.statusOf(pane, work);
     final name = agentLabelOf(pane);
     final title = pane.title.isNotEmpty ? pane.title : name;
     final restoreError = pane.restoreError;
@@ -129,7 +134,7 @@ class MachinePaneRow extends StatelessWidget {
       titleMaxLines: 2,
       subtitle: subtitle,
       // The word is the only sign of the status; a resting agent says nothing.
-      trailing: agent != null && pane.status != AgentStatus.idle ? StatusWord(status: pane.status, dim: dim) : null,
+      trailing: agent != null && status != AgentStatus.idle ? StatusWord(status: status, dim: dim) : null,
       dim: dim,
       onLongPress: dim
           ? null

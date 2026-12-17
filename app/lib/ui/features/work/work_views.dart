@@ -252,7 +252,7 @@ class WorkStatus extends StatelessWidget {
     final planned = p != null && p.total > 0;
     final caption = Type.caption.copyWith(color: ds.textSecondary);
     final now = p?.firstOpen ?? (r.next.isEmpty ? null : r.next);
-    final head = planned && now != null ? now : (r.status.isEmpty ? 'Work' : 'Work · ${r.status}');
+    final head = planned && now != null ? now : (r.status.isEmpty ? 'Work' : 'Work · ${r.statusWord}');
     // On the count row when there is one, so the task gets the whole width at 320 dp and large text.
     final prWord = pr == null
         ? null
@@ -457,7 +457,7 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
               ),
               const SizedBox(width: Gap.md),
               Text(
-                [r.status, if (readAge > _readStaleAfter) 'read ${agoWord(readAge)}'].join(' · '),
+                [r.statusWord, if (readAge > _readStaleAfter) 'read ${agoWord(readAge)}'].join(' · '),
                 style: Type.captionStrong.copyWith(color: r.status == 'blocked' ? ds.blockedText : ds.textSecondary),
               ),
             ],
@@ -982,7 +982,7 @@ class _WorkRow extends StatelessWidget {
               const SizedBox(width: Gap.sm),
               // The state is a fact, in Martian like every fact in the ledger; what is moving is bright.
               Text(
-                r.status,
+                r.statusWord,
                 style: Mono.fact.copyWith(
                   color: switch (r.status) {
                     'blocked' => ds.blockedText,
