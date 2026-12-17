@@ -335,4 +335,73 @@ void main() {
     expect(find.text('Reply…'), findsOneWidget);
     await teardownUi(tester, h);
   });
+
+  testWidgets('work waiting with no session needs you once: a lane folds into its base, a session that waits '
+      'or works covers it, done work and a second machine\'s copy do not count; a tap opens the work', (tester) async {
+    Map<String, Object?> rec(String slug, String status, {String? next, Map<String, Object?>? lane}) => {
+      'here': true,
+      ..._feedRecord('/home/dev/src/app.$slug'),
+      'slug': slug,
+      'title': 'Work $slug',
+      'status': status,
+      'next': ?next,
+      'lane': ?lane,
+    };
+    final records = [
+      rec('asks', 'blocked', next: 'Ship 7.2 now?'), // its session rests: a pane row already
+      rec('busy', 'blocked', next: 'Ignored'), // its session works
+      rec('alone', 'blocked', next: 'Which port?'), // no session: the record row
+      rec('over', 'done'),
+      rec('base', 'active'),
+      rec(
+        'base-2',
+        'blocked',
+        next: 'Merge lane 2?',
+        lane: {
+          'parent': 'base',
+          'phases': ['2'],
+          'state': 'running',
+        },
+      ),
+    ];
+    final h = await UiHarness.create([
+      for (final (id, label) in [('a', 'rei'), ('b', 'mac')])
+        (
+          profile: MachineProfile(id: id, label: label, host: '$id.example', username: 'dev'),
+          snapshot: snapshotWith(
+            id == 'b'
+                ? const []
+                : [
+                    (id: 'w1:p1', ws: 'w1', agent: 'claude', status: 'idle'),
+                    (id: 'w1:p2', ws: 'w1', agent: 'claude', status: 'working'),
+                  ],
+            cwd: (p) => p == 'w1:p1' ? '/home/dev/src/app.asks' : '/home/dev/src/app.busy',
+          ),
+        ),
+    ]);
+    // The Mac has a synced copy of every record, its worktrees elsewhere.
+    h.transports['a']!.onHostCall = (svc, method, args) async => {'records': records};
+    h.transports['b']!.onHostCall = (svc, method, args) async => {
+      'records': [
+        for (final r in records) {...r, 'here': false, 'updated': '2026-12-18T00:00:00+0000'},
+      ],
+    };
+    h.fleet.work.refresh();
+    await pumpUi(tester, h);
+    final attention = tester.element(find.byType(HomeShell)).read<AttentionSet>();
+
+    expect(attention.needsYou.map((i) => i.key), ['a/w1:p1']);
+    expect(attention.waitingRecords.map((r) => (r.record.slug, r.question)), [
+      ('alone', 'Which port?'),
+      ('base', 'Merge lane 2?'),
+    ]);
+    expect(find.text('Which port?'), findsOneWidget);
+    expect(find.text('Merge lane 2?'), findsOneWidget);
+    expect(find.textContaining('3 need'), findsWidgets, reason: 'the status line counts them with the waiting agent');
+
+    await tester.tap(find.text('Which port?'));
+    await pumpUi(tester, h);
+    expect(find.byType(SheetScaffold), findsOneWidget);
+    await teardownUi(tester, h);
+  });
 }

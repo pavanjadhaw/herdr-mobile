@@ -367,7 +367,10 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
       for (final e in _withFolding(entries, overview))
         if (ask == null ||
             !(e is AgentLine && e.front && e.agent.key == ask.key) &&
-                !(e is AgentHeader && e.status == AgentStatus.blocked && e.section.count == 1))
+                !(e is AgentHeader &&
+                    e.status == AgentStatus.blocked &&
+                    e.section.count == 1 &&
+                    e.section.records.isEmpty))
           e,
     ];
     final listEnd = _selection.active ? FloatingBar.listEnd(context) : (ask == null ? inset : 0) + Gap.xl;
@@ -391,7 +394,8 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     if (_selection.active) _queueRetain();
 
     final status = _StatusLine(
-      waiting: needYouCount,
+      // Work waiting with no session counts too, as the desktop's "N waiting".
+      waiting: needYouCount + attention.waitingRecords.length,
       review: layout.toReviewCount,
       reviewOffline: layout.toReviewOffline,
       onReview: _selectToReview,
@@ -491,6 +495,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                     ),
                   ),
                 ),
+                final RecordLine r => WaitingRecordRow(key: r.key, waiting: r.waiting),
                 final WorkGroupLine g => Collapse(
                   key: g.key,
                   open: g.open,

@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../acp/session_state.dart' show AgentPhase;
-import '../models/herdr_models.dart' show AgentStatus;
+import '../models/herdr_models.dart' show AgentStatus, Pane;
+import '../models/work_record.dart';
 import 'agent_session.dart';
 import 'fleet_repository.dart';
 import 'machine_connection.dart';
@@ -64,6 +65,59 @@ final class SessionAttention extends AttentionItem {
   DateTime? get since => session.phaseSince;
 }
 
+/// A piece of work that waits on the person with no session here to answer:
+/// a work record set `blocked` (or a lane of it) while no agent in its
+/// worktrees is waiting or working. The desktop's top bar counts it in
+/// "N waiting" and the Board lists it in Needs you; a session's own wait is a
+/// [PaneAttention] instead, so nothing is counted twice.
+@immutable
+class WaitingRecord {
+  const WaitingRecord(this.machine, this.record, this.question);
+
+  final MachineConnection machine;
+
+  /// The work's card: the lanes base when a lane waits.
+  final WorkRecord record;
+
+  /// What it asks: the waiting record's `next` (empty when it names none).
+  final String question;
+
+  String get key => 'record/${machine.profile.id}/${record.slug}';
+}
+
+/// The records of one machine that wait on the person with no session in
+/// them ([WaitingRecord]): the desktop Board's Needs-you cards (`cardColumn`
+/// in `work-board/data.js`) that no waiting pane already shows. A lane folds
+/// into its base; a done base is never counted, nor one whose waiting lane's
+/// session (or, for the base itself, any of its sessions) is working.
+/// [statusOf] is the board's status of a pane ([FleetAgent.statusOf]).
+List<(WorkRecord, String)> recordsWaitingAlone(
+  List<WorkRecord> records,
+  Iterable<Pane> panes,
+  AgentStatus Function(Pane) statusOf,
+) {
+  final slugs = {for (final r in records) r.slug};
+  final out = <(WorkRecord, String)>[];
+  for (final r in records) {
+    if (r.status == 'done' || (r.laneParent != null && slugs.contains(r.laneParent))) continue;
+    final lanes = [for (final l in workLanesOf(records, r)) ?l.record];
+    List<AgentStatus> inside(WorkRecord w) => [
+      for (final p in panes)
+        if (workRecordFor([w], p.cwd) != null) statusOf(p),
+    ];
+    final all = [...inside(r), for (final l in lanes) ...inside(l)];
+    // A waiting session already shows it, as a pane row.
+    if (all.contains(AgentStatus.blocked)) continue;
+    final lane = lanes.where((l) => l.status == 'blocked' && !inside(l).contains(AgentStatus.working)).firstOrNull;
+    if (lane != null) {
+      out.add((r, lane.next));
+    } else if (r.status == 'blocked' && !all.contains(AgentStatus.working)) {
+      out.add((r, r.next));
+    }
+  }
+  return out;
+}
+
 /// The one answer to "does anything need me?", for every surface: the
 /// board's status line and sections, the triage sheet, the Machines page,
 /// the arrival haptic and the notifier's counts.
@@ -105,9 +159,15 @@ class AttentionSet extends ChangeNotifier {
   Map<String, int> _perMachine = const {};
   Set<String> _needsYouKeys = const {};
   Set<String> _waitingKeys = const {};
+  List<WaitingRecord> _records = const [];
 
   /// Reachable agents that wait for an answer, longest waiting first.
   List<AttentionItem> get needsYou => _needsYou;
+
+  /// Work that waits on the person with no session to answer in, on a live
+  /// machine, one per slug ([WaitingRecord]). Counted with [needsYou] by the
+  /// board's status line; the board lists them in Needs you.
+  List<WaitingRecord> get waitingRecords => _records;
 
   /// Agents that waited when last seen, now out of reach (not counted).
   List<AttentionItem> get offlineNeedsYou => _offlineNeedsYou;
@@ -171,6 +231,29 @@ class AttentionSet extends ChangeNotifier {
         }
       }
     }
+    // One card per slug, as the desktop's: a hub synced to two machines is
+    // judged on the copy whose worktree is there (else the newer), by the
+    // sessions of that machine only.
+    final live = [
+      for (final c in _fleet.connections)
+        if (c.isLive && _fleet.work.of(c.profile.id) != null) (c, _fleet.work.of(c.profile.id)!.records),
+    ];
+    final copy = <String, (String, WorkRecord)>{};
+    for (final (c, recs) in live) {
+      for (final r in recs) {
+        final cur = copy[r.slug]?.$2;
+        if (cur == null || (r.here && !cur.here) || (r.here == cur.here && r.updated.compareTo(cur.updated) > 0)) {
+          copy[r.slug] = (c.profile.id, r);
+        }
+      }
+    }
+    final records = <WaitingRecord>[];
+    for (final (c, recs) in live) {
+      AgentStatus status(Pane p) => FleetAgent.statusOf(p, _fleet.work.recordFor(c.profile.id, p.cwd));
+      for (final (r, q) in recordsWaitingAlone(recs, c.agentPanes, status)) {
+        if (copy[r.slug]?.$1 == c.profile.id) records.add(WaitingRecord(c, r, q));
+      }
+    }
     for (final s in _sessions?.sessions ?? const <AgentSessionView>[]) {
       final reachable = sessionReachable(s);
       if (sessionBlocked(s)) {
@@ -186,7 +269,12 @@ class AttentionSet extends ChangeNotifier {
         !_sameKeys(needs, _needsYou) ||
         !_sameKeys(needsOff, _offlineNeedsYou) ||
         !_sameKeys(review, _toReview) ||
-        !_sameKeys(reviewOff, _offlineToReview);
+        !_sameKeys(reviewOff, _offlineToReview) ||
+        !listEquals(
+          [for (final r in records) '${r.key}|${r.question}'],
+          [for (final r in _records) '${r.key}|${r.question}'],
+        );
+    _records = List.unmodifiable(records);
     // Fresh items every time (a reader gets the latest pane and session);
     // listeners only hear of a change they can see.
     _needsYou = List.unmodifiable(needs);
