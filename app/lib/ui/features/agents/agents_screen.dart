@@ -17,6 +17,7 @@ import '../../../data/repositories/terminal_settings.dart';
 import '../../../data/repositories/agent_session.dart';
 import '../../../data/repositories/agent_screens.dart' show PaneAgent;
 import '../../../data/words/elapsed.dart';
+import '../../../data/models/work_record.dart';
 import '../../../data/words/plural.dart';
 import '../../../data/repositories/attention_set.dart';
 import '../machines/approval_button.dart';
@@ -395,6 +396,8 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
       review: layout.toReviewCount,
       reviewOffline: layout.toReviewOffline,
       onReview: _selectToReview,
+      ready: readyForReview(overview.records.values.expand((l) => l)).length,
+      onReady: () => widget.pages.open(context, HomePage.work),
       working: working,
       agents: overview.agents.length + sessionList.length,
       machines: overview.machineCount,
@@ -913,8 +916,8 @@ String? heardLabel(List<MachineConnection> connections) {
       : 'heard ${Elapsed.compact(oldest, seconds: false)} ago';
 }
 
-/// The board's one status line: `2 need you · 3 to review · 3 working ·
-/// heard just now`. Machines not connected are said by the strip under it,
+/// The board's one status line: `2 need you · 3 to review · 2 PRs ready ·
+/// 3 working · heard just now`. Machines not connected are said by the strip under it,
 /// not here too. The needs-you count is the only loud
 /// words on it (the blocked text colour), and the only place the board says
 /// it. `3 to review` is a quiet button: a tap picks those agents for the
@@ -928,6 +931,8 @@ class _StatusLine {
     required this.review,
     required this.reviewOffline,
     required this.onReview,
+    this.ready = 0,
+    this.onReady,
     required this.working,
     required this.agents,
     required this.machines,
@@ -940,6 +945,11 @@ class _StatusLine {
   final int review;
   final int reviewOffline;
   final VoidCallback onReview;
+
+  /// Work whose PR is ready for the person ([readyForReview]); a tap opens
+  /// Work, where each one's PR is one more tap.
+  final int ready;
+  final VoidCallback? onReady;
   final int working;
   final int agents;
   final int machines;
@@ -948,7 +958,7 @@ class _StatusLine {
   /// count the button.
   List<_Fact> _facts(String? heard) {
     final quiet = [if (working > 0) '$working working' else if (waiting == 0 && agents > 0) 'nothing running', ?heard];
-    if (waiting == 0 && review + reviewOffline == 0 && quiet.isEmpty) quiet.add(countOf(machines, 'machine'));
+    if (waiting == 0 && review + reviewOffline + ready == 0 && quiet.isEmpty) quiet.add(countOf(machines, 'machine'));
     return [
       if (waiting > 0) (text: needYou(waiting), kind: _FactKind.loud, tail: ''),
       // Offline ones are said, not counted: `3 to review, 1 offline`, or
@@ -957,13 +967,14 @@ class _StatusLine {
         (text: '$review to review', kind: _FactKind.review, tail: reviewOffline > 0 ? ', $reviewOffline offline' : '')
       else if (reviewOffline > 0)
         (text: '$reviewOffline offline to review', kind: _FactKind.quiet, tail: ''),
+      if (ready > 0) (text: '${countOf(ready, 'PR')} ready', kind: _FactKind.ready, tail: ''),
       for (final q in quiet) (text: q, kind: _FactKind.quiet, tail: ''),
     ];
   }
 
   /// The line. [onReview] null: for measuring, the button as plain words of
   /// the same style and width.
-  static TextSpan _join(Ds ds, List<_Fact> facts, {VoidCallback? onReview}) => TextSpan(
+  static TextSpan _join(Ds ds, List<_Fact> facts, {VoidCallback? onReview, VoidCallback? onReady}) => TextSpan(
     style: Type.secondary.copyWith(color: ds.textSecondary, fontFeatures: Type.tabular),
     children: [
       for (final (i, f) in facts.indexed) ...[
@@ -982,6 +993,17 @@ class _StatusLine {
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
             child: _ReviewCount(key: const ValueKey('to-review'), text: f.text, onTap: onReview!),
+          ),
+          _FactKind.ready when onReady == null => TextSpan(text: f.text, style: _ReviewCount.style(ds, pressed: false)),
+          _FactKind.ready => WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: _ReviewCount(
+              key: const ValueKey('prs-ready'),
+              text: f.text,
+              onTap: onReady!,
+              semanticLabel: '${f.text}, open Work',
+            ),
           ),
         },
         if (f.tail.isNotEmpty) TextSpan(text: f.tail),
@@ -1016,12 +1038,16 @@ class _StatusLine {
         facts = next;
       }
       painter.dispose();
-      return Text.rich(_join(ds, facts, onReview: onReview), maxLines: 1, overflow: TextOverflow.ellipsis);
+      return Text.rich(
+        _join(ds, facts, onReview: onReview, onReady: onReady),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
     },
   );
 }
 
-enum _FactKind { loud, quiet, review }
+enum _FactKind { loud, quiet, review, ready }
 
 /// One fact of the status line: its words, how they are drawn, and words
 /// that follow it without a break (`, 1 offline`).
@@ -1033,10 +1059,11 @@ typedef _Fact = ({String text, _FactKind kind, String tail});
 /// 44 dp band to hit ([SliverLargeTitle]), so the thumb need not find a
 /// 22 dp line.
 class _ReviewCount extends StatelessWidget {
-  const _ReviewCount({super.key, required this.text, required this.onTap});
+  const _ReviewCount({super.key, required this.text, required this.onTap, this.semanticLabel});
 
   final String text;
   final VoidCallback onTap;
+  final String? semanticLabel;
 
   // A dotted underline says it can be tapped: weight alone (500 among 400)
   // read as one more count.
@@ -1056,7 +1083,7 @@ class _ReviewCount extends StatelessWidget {
       onTap: onTap,
       haptic: true,
       button: true,
-      semanticLabel: '$text, select them',
+      semanticLabel: semanticLabel ?? '$text, select them',
       // The line scales an inline widget by its text scale itself.
       builder: (context, pressed) => MediaQuery.withNoTextScaling(
         child: Text(text, maxLines: 1, style: style(context.ds, pressed: pressed)),

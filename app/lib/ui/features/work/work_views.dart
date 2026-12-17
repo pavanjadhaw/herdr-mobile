@@ -700,12 +700,23 @@ class WorkScreen extends StatelessWidget {
           final all = [for (final (_, read) in machines) ...read.records.where((r) => r.laneParent == null)];
           final active = all.where((r) => r.status == 'active' || r.status == 'blocked').length;
           final review = all.where((r) => r.status == 'review').length;
+          // Ready PRs lead the page across machines (the board's `PRs ready` lands here), once each, and
+          // leave their machine's list.
+          final seen = <String>{};
+          final readyRows = [
+            for (final (machine, read) in machines)
+              for (final r in read.records)
+                if (r.prReady && r.laneParent == null && seen.add(r.pr!.url ?? '${r.slug}#${r.pr!.number}'))
+                  (machine, read, r),
+          ];
+          final ready = readyRows.length;
           return CustomScrollView(
             slivers: [
               SliverLargeTitle(
                 title: 'Work',
                 subtitle: Text(
                   [
+                    if (ready > 0) '${countOf(ready, 'PR')} ready',
                     if (active > 0) '$active active',
                     if (review > 0) '$review review',
                     if (active + review == 0) countOf(all.length, 'record'),
@@ -721,6 +732,19 @@ class WorkScreen extends StatelessWidget {
                     message: 'Machines whose work command has feed show their records here.',
                   ),
                 ),
+              if (readyRows.isNotEmpty) ...[
+                const SliverToBoxAdapter(child: SectionLabel(label: 'Ready for you')),
+                SliverList.list(
+                  children: [
+                    for (final (machine, read, r) in readyRows)
+                      _WorkRow(
+                        record: r,
+                        machine: machine,
+                        lanes: read.records.where((l) => l.laneParent == r.slug).toList(),
+                      ),
+                  ],
+                ),
+              ],
               for (final (machine, read) in machines) ...[
                 SliverToBoxAdapter(
                   child: SectionLabel(
@@ -740,11 +764,12 @@ class WorkScreen extends StatelessWidget {
                 SliverList.list(
                   children: [
                     for (final r in _ordered(read.records))
-                      _WorkRow(
-                        record: r,
-                        machine: machine,
-                        lanes: read.records.where((l) => l.laneParent == r.slug).toList(),
-                      ),
+                      if (!r.prReady)
+                        _WorkRow(
+                          record: r,
+                          machine: machine,
+                          lanes: read.records.where((l) => l.laneParent == r.slug).toList(),
+                        ),
                   ],
                 ),
               ],
@@ -826,6 +851,11 @@ class _WorkRow extends StatelessWidget {
                   p.phases > 1 ? '${p.phase}/${p.phases} · ${p.done}/${p.total}' : '${p.done}/${p.total}',
                   style: Mono.fact.copyWith(color: ds.textSecondary),
                 ),
+              ],
+              // A PR ready for the person opens from its row: the second tap from the board's `PRs ready`.
+              if (r.prReady && (pr!.url?.startsWith('https://') ?? false)) ...[
+                const Spacer(),
+                TextAction(label: 'Open PR', onTap: () => unawaited(openInBrowser(pr.url!))),
               ],
             ],
           ),

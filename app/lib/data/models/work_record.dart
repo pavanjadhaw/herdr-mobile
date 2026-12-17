@@ -50,6 +50,21 @@ class WorkPr {
   final String review;
   final bool conflict;
   final DateTime? checkedAt;
+
+  /// Waits on the person: open, CI passing, not a draft, no conflict (the
+  /// desktop Board's Review column, what `work needs` lists as ready).
+  bool get ready => state.toLowerCase() == 'open' && ci == 'pass' && !draft && !conflict;
+}
+
+/// The work whose PR is ready for the person ([WorkPr.ready]), parents only
+/// and once per PR (a hub record is read on two machines).
+List<WorkRecord> readyForReview(Iterable<WorkRecord> records) {
+  final seen = <String>{};
+  return [
+    for (final r in records)
+      if (r.prReady && r.laneParent == null)
+        if (seen.add(r.pr!.url ?? '${r.slug}#${r.pr!.number}')) r,
+  ];
 }
 
 /// One task of a phase: `checked` in `tasks.md`, and `verified` when its
@@ -220,6 +235,10 @@ class WorkRecord {
         prState == 'closed' ||
         (p != null && p.total > 0 && p.done == p.total);
   }
+
+  /// Its PR waits on the person ([WorkPr.ready]). Done work is over whatever
+  /// its PR, and blocked work needs them first (Needs you, as the desktop Board).
+  bool get prReady => status != 'done' && status != 'blocked' && (pr?.ready ?? false);
 
   String get next => _text(_json['next']) ?? '';
   String get repo => _text(_json['repo']) ?? '';
