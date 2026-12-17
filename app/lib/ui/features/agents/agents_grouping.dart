@@ -416,7 +416,14 @@ DateTime? _timeOf(BoardItem item) => switch (item) {
 /// how many are listed but out of reach.
 @immutable
 class BoardSection {
-  const BoardSection(this.status, this.items, {required this.count, this.offline = 0, this.groups = const {}});
+  const BoardSection(
+    this.status,
+    this.items, {
+    required this.count,
+    this.offline = 0,
+    this.groups = const {},
+    this.records = const [],
+  });
 
   final AgentStatus status;
   final List<BoardItem> items;
@@ -433,6 +440,11 @@ class BoardSection {
   /// Needs you and To review: rows listed (last known) whose machine or link
   /// is down. Not in [count].
   final int offline;
+
+  /// Needs you: work that waits with no session to answer in
+  /// ([AttentionSet.waitingRecords]), listed after the rows. Not in [count]:
+  /// nothing on the board answers it (the triage walk skips it).
+  final List<WaitingRecord> records;
 }
 
 /// What the board lists, top to bottom: one [BoardSection] per status in
@@ -512,6 +524,7 @@ BoardLayout boardLayout(
   for (final s in sessions) {
     byStatus.putIfAbsent(boardStatus(s), () => []).add(SessionItem(s));
   }
+  if (attention.waitingRecords.isNotEmpty) byStatus.putIfAbsent(AgentStatus.blocked, () => []);
 
   // [attention]'s order; anything it does not list keeps its own order, last.
   List<BoardItem> inAttentionOrder(List<BoardItem> items, List<AttentionItem> order) {
@@ -582,6 +595,7 @@ BoardLayout boardLayout(
         inAttentionOrder(items, [...attention.needsYou, ...attention.offlineNeedsYou]),
         count: attention.needsYou.length,
         offline: attention.offlineNeedsYou.length,
+        records: attention.waitingRecords,
       ),
       AgentStatus.done => BoardSection(
         status,
@@ -599,7 +613,14 @@ BoardLayout boardLayout(
       for (final item in s.items)
         if (item is PaneItem && groups[item.row.key] != null) item.row.key: groups[item.row.key]!,
     };
-    return BoardSection(status, together(s.items), count: s.count, offline: s.offline, groups: mine);
+    return BoardSection(
+      status,
+      together(s.items),
+      count: s.count,
+      offline: s.offline,
+      groups: mine,
+      records: s.records,
+    );
   }
 
   return BoardLayout(
@@ -888,6 +909,17 @@ class WorkGroupLine extends AgentEntry {
   Key get key => ValueKey('group/${group.key}');
 }
 
+/// Work that waits on the person with no session ([WaitingRecord]), a row
+/// of Needs you after its agents. A tap opens the work's sheet.
+class RecordLine extends AgentEntry {
+  const RecordLine(this.waiting);
+
+  final WaitingRecord waiting;
+
+  @override
+  Key get key => ValueKey(waiting.key);
+}
+
 /// The place a card held until a moment ago, shrinking to nothing: an agent
 /// that stopped waiting leaves Needs you, and the rows below glide up into
 /// the gap instead of jumping by a whole card. Only the board adds these, for
@@ -1158,6 +1190,7 @@ List<AgentEntry> _sectionLines(
     ],
     // After the section's rows, open ("Show less") or closed ("12 more idle").
     if (foldable && open) more(),
+    for (final r in section.records) RecordLine(r),
   ];
 }
 
