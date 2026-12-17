@@ -444,3 +444,22 @@ int _numericCompare(String a, String b) {
   final x = int.tryParse(a), y = int.tryParse(b);
   return x != null && y != null ? x.compareTo(y) : a.compareTo(b);
 }
+
+/// The records of a `work feed` answer. A record whose `phases` is null and
+/// whose `phases_from` names an earlier record of the same feed gets that
+/// record's phases: the feed sends a change's phase list once, not once per
+/// lane (18 lanes of one change made a 350 KB feed, 280 KB of it phases).
+List<WorkRecord> parseWorkFeed(List<Object?> raw) {
+  final phasesOf = <String, Object?>{};
+  final out = <WorkRecord>[];
+  for (final r in raw) {
+    var j = r;
+    if (j is Map) {
+      final shared = j['phases'] == null ? phasesOf[j['phases_from']] : null;
+      if (shared != null) j = {...j, 'phases': shared};
+      if (j['slug'] case final String slug when j['phases'] is List) phasesOf[slug] = j['phases'];
+    }
+    if (WorkRecord.tryParse(j) case final rec?) out.add(rec);
+  }
+  return out;
+}
