@@ -399,6 +399,15 @@ class MachineConnection extends ChangeNotifier {
     final at? => _clock().difference(at),
     null => null,
   };
+
+  /// How long ago the machine was last seen: heard this run, else the saved
+  /// copy's time, so an offline machine can say since when across a restart.
+  Duration? seenAgo() {
+    final heard = _lastHeard, saved = _seenAt;
+    final at = heard == null || (saved != null && saved.isAfter(heard)) ? saved : heard;
+    return at == null ? null : _clock().difference(at);
+  }
+
   bool get isLive => _state == LinkState.online;
 
   bool _background = false;
