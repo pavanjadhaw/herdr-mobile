@@ -11,6 +11,7 @@ import '../../../data/repositories/fleet_repository.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/work_records.dart';
 import '../../core/kit.dart';
+import '../../../data/models/herdr_models.dart' show AgentStatus;
 import '../../../data/words/plural.dart';
 import '../../support/open_link.dart';
 import '../agents/agent_navigation.dart';
@@ -563,9 +564,11 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
                 ? Text('no OpenSpec change', style: label)
                 : Text(
                     [
-                      if (onLanes)
-                        '${lanes.values.where((l) => liveLaneStates.contains(l.state)).length} running'
-                      else
+                      if (onLanes) ...[
+                        if (lanes.values.where((l) => laneAtWork(l, _session(l))).length case final n when n > 0)
+                          '${countOf(n, 'lane')} running',
+                        '${lanes.values.where((l) => l.state == 'merged' || l.state == 'done').length}/${lanes.length} phases done',
+                      ] else
                         'phase ${shownProgress.phase}/${shownProgress.phases}',
                       'tasks ${shownProgress.done}/${shownProgress.total}',
                       if (shownProgress.verified > 0) 'verified ${shownProgress.verified}',
@@ -589,6 +592,10 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
                 phase: ph,
                 current: onLanes ? own.contains(ph.id) : ph.id == currentPhase,
                 lane: lanes[ph.id],
+                session: switch (lanes[ph.id]) {
+                  final l? => _session(l),
+                  null => null,
+                },
                 onLane: _laneTap(lanes[ph.id], own),
                 open: ph.id == open,
                 onTap: () => setState(() {
@@ -633,6 +640,8 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
 
   /// Opens the session of a lane other than this record's, when one of its
   /// panes is on this machine, as the desktop's lane state opens its tab.
+  AgentStatus? _session(WorkLane l) => laneSession(l, widget.machine.snapshot.panes);
+
   VoidCallback? _laneTap(WorkLane? l, Set<String> own) {
     final wt = l?.record?.worktree;
     if (wt == null || own.contains(l!.id)) return null;
@@ -656,10 +665,15 @@ class _PhaseRow extends StatelessWidget {
     required this.open,
     required this.onTap,
     this.lane,
+    this.session,
     this.onLane,
   });
 
   final WorkPhase phase;
+
+  /// What the lane's session does ([laneSession]): a lane that waits on the
+  /// person says `needs you`, a live one whose session stopped says so.
+  final AgentStatus? session;
 
   /// The phase the work is on; on a lanes change, this record's own lane.
   final bool current;
@@ -679,9 +693,27 @@ class _PhaseRow extends StatelessWidget {
     final complete = l != null
         ? l.state == 'merged' || l.state == 'done'
         : phase.tasks.isNotEmpty && phase.done == phase.tasks.length;
-    final word = l == null ? null : (l.state == 'waiting' ? laneWaitWord(l.waits) : l.state);
+    final asks = l != null && session == AgentStatus.blocked;
+    final stopped =
+        l != null &&
+        !asks &&
+        liveLaneStates.contains(l.state) &&
+        session != null &&
+        session != AgentStatus.working &&
+        session != AgentStatus.unknown;
+    final word = l == null
+        ? null
+        : asks
+        ? 'needs you'
+        : stopped
+        ? 'session ${session!.name}'
+        : (l.state == 'waiting' ? laneWaitWord(l.waits) : l.state);
     final wordInk = l == null
         ? null
+        : asks
+        ? ds.blockedText
+        : stopped
+        ? ds.textMuted
         : liveLaneStates.contains(l.state)
         ? ds.working
         : complete
@@ -1017,6 +1049,8 @@ class WorkGroupHeader extends StatelessWidget {
     required this.machine,
     required this.count,
     this.running,
+    this.merged = 0,
+    this.laneCount = 0,
     this.queued = const [],
     this.handedOff = 0,
     required this.onTap,
@@ -1031,6 +1065,10 @@ class WorkGroupHeader extends StatelessWidget {
   /// Lanes at work, said in place of the session count on a lanes change,
   /// as the desktop's header does; null when the work runs no lanes.
   final int? running;
+
+  /// Of [laneCount] lanes, those merged: said while none runs.
+  final int merged;
+  final int laneCount;
 
   /// Lanes no session runs yet. Said in the header, not as rows: a lane row
   /// looked like an agent (owner, redesign 2026-12). Merged lanes are done and quiet.
@@ -1058,7 +1096,13 @@ class WorkGroupHeader extends StatelessWidget {
       // The branch goes last: it is long and often the title's slug, so it is
       // what gets cut, not the ticket.
       subtitle: [
-        if (running case final n? when n > 0) '$n running' else countOf(count, 'session'),
+        // As the desktop: lanes at work, else how many merged, else sessions.
+        if (running case final n? when n > 0)
+          '$n running'
+        else if (running != null && laneCount > 0)
+          '$merged/$laneCount merged'
+        else
+          countOf(count, 'session'),
         if (queued.isNotEmpty) _queuedWords(queued),
         if (handedOff > 0) '$handedOff handed off',
         ...record.tickets.take(1),
