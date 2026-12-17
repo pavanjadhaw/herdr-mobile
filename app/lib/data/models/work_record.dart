@@ -386,9 +386,17 @@ String normWorkPath(String? p) {
   return s;
 }
 
-/// The record of the worktree [cwd] is in: the longest worktree path that
-/// holds it, the more recently updated one on a tie. Null when none does.
-WorkRecord? workRecordFor(Iterable<WorkRecord> records, String? cwd) {
+/// The live record pane [paneId] leads, else the record of the worktree [cwd]
+/// is in: the longest worktree path that holds it, the more recently updated
+/// one on a tie. Null when none does.
+WorkRecord? workRecordFor(Iterable<WorkRecord> records, String? cwd, {String? paneId}) {
+  // A live record's lead is that record's wherever it runs: `work resume --run`
+  // typed outside the worktree still leads it (desktop 4eb035a). Before the folder.
+  if (paneId != null) {
+    for (final r in records) {
+      if (r.status != 'done' && r.leadTerminal == paneId) return r;
+    }
+  }
   final n = normWorkPath(cwd);
   if (n.isEmpty) return null;
   WorkRecord? best;
