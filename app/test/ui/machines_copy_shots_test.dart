@@ -146,6 +146,17 @@ void main() {
     return h;
   }
 
+  /// A machine that answered, then dropped: reconnecting, and since when.
+  Future<UiHarness> dropped() async {
+    final h = await UiHarness.create([
+      (profile: _m('up', 'desktop'), snapshot: snapshotWith(const [])),
+      (profile: _m('down', 'build-server-with-a-long-name'), snapshot: snapshotWith(const [])),
+    ]);
+    h.transports['down']!.failure = const HerdrTransportException('Connection refused');
+    h.fleet.connection('down')!.reconnect();
+    return h;
+  }
+
   Future<UiHarness> noWorkspaces() async =>
       UiHarness.create([(profile: _m('a', 'box'), snapshot: snapshotWith(const [], workspaces: const []))]);
 
@@ -252,6 +263,7 @@ void main() {
     'machine-host-key': (twoFailures, (h) => MachineScreen(machine: h.fleet.connection('key')!)),
     'machines-mux-down': (muxDown, (h) => const MachinesScreen()),
     'machine-mux-down': (muxDown, (h) => MachineScreen(machine: h.fleet.connection('rex')!)),
+    'machines-dropped': (dropped, (h) => const MachinesScreen()),
     'machine-no-workspaces': (noWorkspaces, (h) => MachineScreen(machine: h.fleet.connection('a')!)),
     'agents-empty': (noWorkspaces, (h) => const HomeShell()),
     'empty-states': (
