@@ -74,6 +74,41 @@ void main() {
     });
   });
 
+  group('seenAgo', () {
+    _rig('counts from the last answer once the machine goes quiet', [_pane('w1:p1', 'working')], (r) {
+      r.advance(const Duration(minutes: 3));
+      r.server([_pane('w1:p1', 'idle')]);
+      r.advance(const Duration(minutes: 7));
+      expect(r.c.seenAgo(), const Duration(minutes: 7));
+    });
+
+    test('an unreachable machine still says when it was seen, from the saved copy', () {
+      fakeAsync((async) {
+        var now = DateTime.utc(2026, 1, 1, 12);
+        final t = FakeTransport()..failure = Exception('down');
+        final c = MachineConnection(
+          profile: const MachineProfile(id: 'm', label: 'box', host: 'h', username: 'u'),
+          api: HerdrApi(t),
+          cache: MemorySnapshotCache(
+            {
+              'm': Snapshot.fromJson(snapshotJson(panes: [_pane('w1:p1', 'idle')])),
+            },
+            {'m': ObservedStatuses(seenAt: now.subtract(const Duration(hours: 3)), panes: const {})},
+          ),
+          backoff: (_) => const Duration(hours: 1),
+          clock: () => now,
+        )..start();
+        async.flushMicrotasks();
+        expect(c.isLive, isFalse);
+        expect(c.seenAgo(), const Duration(hours: 3));
+        now = now.add(const Duration(minutes: 5));
+        expect(c.seenAgo(), const Duration(hours: 3, minutes: 5));
+        c.dispose();
+        async.flushMicrotasks();
+      });
+    });
+  });
+
   group('statusSince', () {
     _rig('panes already there at first sight have no known start', [_pane('w1:p1', 'working')], (r) {
       expect(r.c.statusSince('w1:p1'), isNull);
