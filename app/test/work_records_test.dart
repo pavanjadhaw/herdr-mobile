@@ -479,7 +479,7 @@ void main() {
       rec('busy', 'blocked', next: 'Ignored'), // its session works
       rec('alone', 'blocked', next: 'Which port?'), // no session: the record row
       rec('over', 'done'),
-      rec('base', 'active'),
+      rec('base', 'active', next: 'lanes: 1/2 phases merged; phase 2 waits: Merge lane 2?'),
       rec(
         'base-2',
         'blocked',
@@ -520,10 +520,10 @@ void main() {
     expect(attention.needsYou.map((i) => i.key), ['a/w1:p1']);
     expect(attention.waitingRecords.map((r) => (r.record.slug, r.question)), [
       ('alone', 'Which port?'),
-      ('base', 'Merge lane 2?'),
+      ('base', 'lanes: 1/2 phases merged; phase 2 waits: Merge lane 2?'),
     ]);
     expect(find.text('Which port?'), findsOneWidget);
-    expect(find.text('Merge lane 2?'), findsOneWidget);
+    expect(find.text('lanes: 1/2 phases merged; phase 2 waits: Merge lane 2?'), findsOneWidget);
     expect(find.textContaining('3 need'), findsWidgets, reason: 'the status line counts them with the waiting agent');
 
     await tester.tap(find.text('Which port?'));
