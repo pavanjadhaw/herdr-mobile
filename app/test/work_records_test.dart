@@ -178,6 +178,17 @@ void main() {
     expect(ciWord(WorkPr.tryParse({'number': 26, 'state': 'open', 'ci': 'none'})!), 'no checks');
   });
 
+  test('a PR in review says what it waits on, a red or draft PR never waits for review', () {
+    String w(Map<String, Object?> j) => reviewWord(WorkPr.tryParse({'number': 1, 'state': 'open', ...j})!);
+    expect(w({'ci': 'pass'}), 'Waiting for review');
+    expect(w({'ci': 'pass', 'review': 'approved'}), 'Approved, ready to merge');
+    expect(w({'ci': 'fail', 'review': 'approved'}), 'Approved, CI failed');
+    expect(w({'ci': 'pass', 'review': 'changes_requested'}), 'Changes requested');
+    expect(w({'ci': 'fail'}), 'CI failed');
+    expect(w({'ci': 'pass', 'conflict': true}), 'Conflicts with its base');
+    expect(w({'ci': 'pass', 'draft': true}), 'Draft, not ready for review');
+  });
+
   test('records differ only by what is shown', () {
     final a = _rec(
       'x',

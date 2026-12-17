@@ -40,6 +40,18 @@ String ciWord(WorkPr pr) => switch ((pr.state, pr.ci)) {
   _ => 'no checks',
 };
 
+/// What a PR in review waits on, in the desktop's words (e85f5ce): a draft or a
+/// red PR is not waiting for the person's review.
+String reviewWord(WorkPr pr) {
+  if (pr.state != 'open') return 'Waiting for review';
+  if (pr.review == 'approved') return pr.ci == 'fail' ? 'Approved, CI failed' : 'Approved, ready to merge';
+  if (pr.review == 'changes_requested') return 'Changes requested';
+  if (pr.ci == 'fail') return 'CI failed';
+  if (pr.conflict) return 'Conflicts with its base';
+  if (pr.draft) return 'Draft, not ready for review';
+  return 'Waiting for review';
+}
+
 Color ciInk(Ds ds, WorkPr pr) => switch ((pr.state, pr.ci)) {
   ('merged', _) => ds.done,
   ('closed', _) => ds.textMuted,
@@ -842,7 +854,10 @@ class _WorkRow extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        pr != null ? '#${pr.number} ${ciWord(pr)}' : 'no PR',
+                        pr == null
+                            ? 'no PR'
+                            // A row in review says what its PR waits on, as the desktop's Review card.
+                            : '#${pr.number} ${r.prReady || r.status == 'review' ? reviewWord(pr) : ciWord(pr)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: pr != null ? caption.copyWith(color: ciInk(ds, pr)) : caption,
