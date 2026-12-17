@@ -1052,26 +1052,30 @@ class _WorkRow extends StatelessWidget {
           // Outcome only: the branch is one tap down, in the sheet (beside the PR it was squeezed to `fe…`).
           Row(
             children: [
-              Flexible(
-                child: Text(
-                  pr != null ? '#${pr.number} ${ciWord(pr)}' : 'no PR',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: pr != null ? caption.copyWith(color: ciInk(ds, pr)) : caption,
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        pr != null ? '#${pr.number} ${ciWord(pr)}' : 'no PR',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: pr != null ? caption.copyWith(color: ciInk(ds, pr)) : caption,
+                      ),
+                    ),
+                    if (p != null && p.total > 0) ...[
+                      const SizedBox(width: Gap.sm),
+                      Text(
+                        p.phases > 1 ? '${p.phase}/${p.phases} · ${p.done}/${p.total}' : '${p.done}/${p.total}',
+                        style: Mono.fact.copyWith(color: ds.textSecondary),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (p != null && p.total > 0) ...[
-                const SizedBox(width: Gap.sm),
-                Text(
-                  p.phases > 1 ? '${p.phase}/${p.phases} · ${p.done}/${p.total}' : '${p.done}/${p.total}',
-                  style: Mono.fact.copyWith(color: ds.textSecondary),
-                ),
-              ],
               // A PR ready for the person opens from its row: the second tap from the board's `PRs ready`.
-              if (r.prReady && (pr!.url?.startsWith('https://') ?? false)) ...[
-                const Spacer(),
+              if (r.prReady && (pr!.url?.startsWith('https://') ?? false))
                 TextAction(label: 'Open PR', onTap: () => unawaited(openInBrowser(pr.url!))),
-              ],
             ],
           ),
           for (final l in lanes)
