@@ -493,16 +493,17 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
                 : Text(r.tickets.join(', '), style: Mono.small.copyWith(color: ds.text)),
           ),
           if (r.branch.isNotEmpty) field('Branch', Text(r.branch, style: Mono.small.copyWith(color: ds.text))),
-          field(
-            'Progress',
-            p == null
-                ? Text('no OpenSpec change', style: label)
-                : Text(
-                    'phase ${p.phase}/${p.phases} · tasks ${p.done}/${p.total}'
-                    '${p.verified > 0 ? ' · verified ${p.verified}' : ''}',
-                    style: value,
-                  ),
-          ),
+          // Work without an OpenSpec change has no progress to show; saying
+          // so was a line of noise on most sheets (the desktop Board dropped it too).
+          if (p != null)
+            field(
+              'Progress',
+              Text(
+                'phase ${p.phase}/${p.phases} · tasks ${p.done}/${p.total}'
+                '${p.verified > 0 ? ' · verified ${p.verified}' : ''}',
+                style: value,
+              ),
+            ),
           if (phases.isNotEmpty) ...[
             const SizedBox(height: Gap.sm),
             Text(
