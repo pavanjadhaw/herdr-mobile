@@ -181,6 +181,10 @@ cannot be filtered, `fix(test):` and `feat(gallery):` can.
 - **Release commits** are `chore(release): x.y.z, <headline>`. The tag, not the
   subject, is what `release.yml` reads.
 
+**PRs go to `pavanjadhaw/herdr-mobile`**, never upstream `tuan3w`: run
+`gh repo set-default pavanjadhaw/herdr-mobile` in a new clone, or `gh` picks the
+`upstream` remote. Why: a PR landed upstream by mistake twice (2026-12-17).
+
 ## Releasing
 
 1. Bump the version (see "Versions") and add a `## [x.y.z] - date` section at
