@@ -61,7 +61,7 @@ String agoWord(Duration d) => d.inMinutes < 1
     ? '${d.inHours}h ago'
     : '${d.inDays}d ago';
 
-/// The ruler: one 4 dp vertical tick per task across the full width (verified,
+/// The ruler: one 4 dp vertical tick per task, left aligned (verified,
 /// ticked, open), the task the work is on taller and in the working colour,
 /// phases a wider gap apart. Owner pick (2026-12-17, Antialgorithm's ruler):
 /// tall ticks read at a glance where 4 dp segments blurred into a line. A plan
@@ -85,37 +85,41 @@ class WorkBar extends StatelessWidget {
         : switch (grid[p][t]) {
             WorkMark.verified => ds.done,
             WorkMark.ticked => Color.lerp(ds.done, ds.surface, .5)!,
-            WorkMark.open => ds.border,
+            WorkMark.open => ds.controlBorder,
           };
+    final phases = [
+      for (var p = 0; p < grid.length; p++)
+        if (grid[p].isNotEmpty) p,
+    ];
+    if (phases.isEmpty) return const SizedBox.shrink();
     final tasks = grid.fold(0, (n, p) => n + p.length);
     return ExcludeSemantics(
       child: SizedBox(
         height: height,
         child: LayoutBuilder(
           builder: (context, box) {
-            // At most half of each task's share, so a tick never touches the next.
-            final room = box.maxWidth - Gap.sm * (grid.length - 1);
-            final w = tasks == 0 ? _tick : (room / tasks / 2).clamp(1.0, _tick);
+            // Keep short plans together. Reserve up to a third of the ruler
+            // for phase breaks before compressing the individual task marks.
+            final breaks = phases.length - 1;
+            final extra = breaks == 0 ? 0.0 : (box.maxWidth / (3 * breaks)).clamp(0.0, Gap.md);
+            final room = box.maxWidth - extra * breaks;
+            // Sub-dp gaps alias into stripes. Join tasks within each phase
+            // at that density, keeping their state and the taller current task.
+            final spaced = room / (2 * tasks - 1);
+            final tick = spaced < 1 ? room / tasks : spaced.clamp(0.0, _tick);
+            final gap = tasks == 1 ? 0.0 : ((room - tasks * tick) / (tasks - 1)).clamp(0.0, Gap.xs);
             return Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                for (var p = 0; p < grid.length; p++) ...[
-                  if (p > 0) const SizedBox(width: Gap.sm),
-                  Expanded(
-                    flex: grid[p].isEmpty ? 1 : grid[p].length,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        for (var t = 0; t < grid[p].length; t++)
-                          SizedBox(
-                            width: w,
-                            height: current == (p, t) ? height : _low,
-                            child: ColoredBox(color: ink(p, t)),
-                          ),
-                      ],
+                for (final p in phases) ...[
+                  if (p != phases.first) SizedBox(width: gap + extra),
+                  for (var t = 0; t < grid[p].length; t++) ...[
+                    if (t > 0 && gap > 0) SizedBox(width: gap),
+                    SizedBox(
+                      width: tick,
+                      height: current == (p, t) ? height : _low,
+                      child: ColoredBox(color: ink(p, t)),
                     ),
-                  ),
+                  ],
                 ],
               ],
             );
@@ -147,58 +151,59 @@ class WorkLine extends StatelessWidget {
       if (p != null && p.total > 0) '${phaseWord(p)}, ${p.done} of ${p.total} tasks',
       if (showNow && now != null) 'now $now',
     ].join(', ');
-    return Semantics(
-      button: true,
-      label: 'Work: $said',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: Gap.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
+    final planned = p != null && p.total > 0;
+    return PressBuilder(
+      minTapSize: kMinTap,
+      semanticLabel: 'Work: $said',
+      onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
+      builder: (context, pressed) => Container(
+        color: pressed ? ds.pressTint : null,
+        padding: const EdgeInsets.symmetric(vertical: Gap.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (pr != null)
+              Wrap(
+                spacing: Gap.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('#${pr.number}', style: Mono.small.copyWith(color: ds.textSecondary)),
+                  Text(ciWord(pr), style: caption.copyWith(color: ciInk(ds, pr))),
+                ],
+              )
+            else if (!planned)
+              Text('Work details', style: caption),
+            if (planned)
               Row(
                 children: [
-                  if (pr != null) ...[
-                    Text('#${pr.number}', style: Mono.small.copyWith(color: ds.textSecondary)),
-                    const SizedBox(width: Gap.sm),
-                    Text(ciWord(pr), style: caption.copyWith(color: ciInk(ds, pr))),
-                  ] else
-                    Text('no PR', style: caption),
-                  const Spacer(),
-                  if (p != null && p.total > 0) ...[
-                    Flexible(
-                      child: Text(phaseWord(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: caption),
-                    ),
-                    const SizedBox(width: Gap.sm),
-                    Text('${p.done}/${p.total}', style: Mono.small.copyWith(color: ds.textSecondary)),
-                  ],
+                  Expanded(
+                    child: Text(phaseWord(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: caption),
+                  ),
+                  const SizedBox(width: Gap.sm),
+                  Text('${p.done}/${p.total}', style: Mono.small.copyWith(color: ds.textSecondary)),
                 ],
               ),
-              if (p != null && p.grid.isNotEmpty) ...[const SizedBox(height: Gap.sm), WorkBar(progress: p)],
-              if (showNow && now != null) ...[
-                const SizedBox(height: Gap.xs + Gap.hair),
-                Text.rich(
-                  TextSpan(
-                    text: 'Now ',
-                    children: [
-                      TextSpan(
-                        text: now,
-                        // design-lint: allow(raw-type) colour only, the size and weight come from the line
-                        style: TextStyle(color: ds.text),
-                      ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: caption,
+            if (p != null && p.grid.isNotEmpty) ...[const SizedBox(height: Gap.sm), WorkBar(progress: p)],
+            if (showNow && now != null) ...[
+              const SizedBox(height: Gap.xs + Gap.hair),
+              Text.rich(
+                TextSpan(
+                  text: 'Now ',
+                  children: [
+                    TextSpan(
+                      text: now,
+                      // design-lint: allow(raw-type) colour only, the size and weight come from the line
+                      style: TextStyle(color: ds.text),
+                    ),
+                  ],
                 ),
-              ],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: caption,
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -239,84 +244,81 @@ class WorkStatus extends StatelessWidget {
     final now = p?.firstOpen ?? (r.next.isEmpty ? null : r.next);
     final head = planned && now != null ? now : (r.status.isEmpty ? 'Work' : 'Work · ${r.status}');
     // On the count row when there is one, so the task gets the whole width at 320 dp and large text.
-    final prWord = Text(
-      pr == null ? 'no PR' : '#${pr.number} ${ciWord(pr)}',
-      style: Mono.fact.copyWith(color: pr == null ? ds.textMuted : ciInk(ds, pr)),
-    );
+    final prWord = pr == null
+        ? null
+        : Text('#${pr.number} ${ciWord(pr)}', style: Mono.fact.copyWith(color: ciInk(ds, pr)));
     final said = [
       head,
       if (pr != null) 'pull request ${pr.number}, ${ciWord(pr)}',
       if (planned) '${p.done} of ${p.total} tasks, ${phaseWord(p)}',
     ].join(', ');
-    return Semantics(
-      button: true,
-      label: said,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => unawaited(showWorkSheet(context, machine, r.slug)),
-        child: Container(
-          margin: const EdgeInsets.only(left: Gap.gutter, top: Gap.sm, right: Gap.gutter),
-          padding: const EdgeInsets.symmetric(vertical: Gap.md),
-          decoration: BoxDecoration(
-            border: Border.symmetric(horizontal: BorderSide(color: ds.hairline)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+    return PressBuilder(
+      minTapSize: kMinTap,
+      semanticLabel: 'Work details: $said',
+      onTap: () => unawaited(showWorkSheet(context, machine, r.slug)),
+      builder: (context, pressed) => Container(
+        margin: const EdgeInsets.only(left: Gap.gutter, top: Gap.sm, right: Gap.gutter),
+        padding: const EdgeInsets.symmetric(vertical: Gap.md),
+        decoration: BoxDecoration(
+          color: pressed ? ds.pressTint : null,
+          border: Border.symmetric(horizontal: BorderSide(color: ds.hairline)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: Text(
+                    head,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Type.row.copyWith(color: ds.text),
+                  ),
+                ),
+                if (!planned && prWord != null) ...[const SizedBox(width: Gap.sm), prWord],
+              ],
+            ),
+            if (planned) ...[
+              const SizedBox(height: Gap.xs),
+              // The PR word moves under the count when both do not fit (320 dp, large text), never cut.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: Gap.sm,
                 children: [
-                  Expanded(
-                    child: Text(
-                      head,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Type.row.copyWith(color: ds.text),
+                  Text.rich(
+                    TextSpan(
+                      text: '${p.done}',
+                      style: Mono.count.copyWith(color: ds.text),
+                      children: [
+                        TextSpan(
+                          text: ' of ${p.total} tasks',
+                          style: Mono.fact.copyWith(color: ds.textSecondary),
+                        ),
+                      ],
                     ),
                   ),
-                  if (!planned) ...[const SizedBox(width: Gap.sm), prWord],
-                ],
-              ),
-              if (planned) ...[
-                const SizedBox(height: Gap.xs),
-                // The PR word moves under the count when both do not fit (320 dp, large text), never cut.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  spacing: Gap.sm,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        text: '${p.done}',
-                        style: Mono.count.copyWith(color: ds.text),
-                        children: [
-                          TextSpan(
-                            text: ' of ${p.total} tasks',
-                            style: Mono.fact.copyWith(color: ds.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
+                  if (prWord != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: Gap.hair),
                       child: prWord,
                     ),
-                  ],
-                ),
-                if (p.grid.isNotEmpty) ...[const SizedBox(height: Gap.sm), WorkBar(progress: p)],
-                const SizedBox(height: Gap.sm),
-                Text(
-                  'Phase ${p.phase} of ${p.phases}${p.phaseTitle.isEmpty ? '' : ', ${p.phaseTitle}'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: caption,
-                ),
-              ],
+                ],
+              ),
+              if (p.grid.isNotEmpty) ...[const SizedBox(height: Gap.sm), WorkBar(progress: p)],
+              const SizedBox(height: Gap.sm),
+              Text(
+                'Phase ${p.phase} of ${p.phases}${p.phaseTitle.isEmpty ? '' : ', ${p.phaseTitle}'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: caption,
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );

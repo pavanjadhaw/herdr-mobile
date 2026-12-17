@@ -592,7 +592,9 @@ class _AgentSessionScreenState extends State<AgentSessionScreen> with WidgetsBin
       body: Column(
         children: [
           SessionBar(session: widget.session, agent: widget.agent),
-          WorkStatus(machine: widget.session.machine, cwd: widget.session.cwd),
+          HideWhenCompact(
+            child: WorkStatus(machine: widget.session.machine, cwd: widget.session.cwd),
+          ),
           // What stays (the session ended, failed, an error, a login) takes its
           // own room above the transcript; what passes (connecting, updating,
           // reconnecting) is drawn over the transcript's top edge instead, so

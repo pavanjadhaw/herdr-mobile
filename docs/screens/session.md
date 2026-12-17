@@ -6,8 +6,8 @@ The design system (tokens, kit, motion, words) is `docs/DESIGN.md`; this file ho
 
 ## Agent session screen (ACP)
 
-Slim bar like the pane bar (status glyph by phase, title over
-`agent · machine · folder`, a tap on the title area opens the agent
+Slim bar like the pane bar (title over
+`state · agent · machine · folder`, a tap on the title area opens the agent
 switcher (`docs/screens/agent-screens.md`), `Session options`, which holds the
 session overview, `Mode and model` (one row that opens the settings), `Remove worktree` (when the folder is in a linked worktree) and `Show terminal` for a followed pane's chat); plan header (`1 of 3` + the
 current step); a virtualized transcript stuck to the bottom with Jump to
@@ -33,6 +33,10 @@ withdrawn). Before, a permission arriving mid-answer took the dock, the
 question's panel was disposed, and it came back blank: typed answers lost
 silently. The same keeps them when the person leaves the screen or opens the
 subagent that asked.
+
+For a folder with a work record, tap the work block under the bar to see
+the full plan. Its count, ruler and phase give way to the transcript while
+the landscape keyboard is open and return when it closes.
 
 **Opening is instant, and honest about it** (`docs/AGENT_SESSIONS.md`, "The
 saved copy and the pre-connect"). A finger going down on a board row starts the
