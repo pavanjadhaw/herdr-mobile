@@ -277,6 +277,20 @@ void main() {
     );
   });
 
+  test('a lead on another machine (lead_here false) names no pane here', () {
+    WorkRecord rec(Object? here) => _rec(
+      'x',
+      '/src',
+      extra: {
+        'lead': {'terminal': 't69', 'machine': 'ichi'},
+        'lead_here': ?here,
+      },
+    );
+    expect(rec(false).leadTerminal, isNull, reason: 'a hub copy of a record whose lead runs elsewhere');
+    expect(rec(true).leadTerminal, 't69');
+    expect(rec(null).leadTerminal, 't69', reason: 'a feed that does not say yet keeps the lead');
+  });
+
   test('only running subagents count, as the desktop\'s Running now', () {
     final r = _rec(
       'x',
