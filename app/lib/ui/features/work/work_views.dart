@@ -11,6 +11,7 @@ import '../../../data/repositories/work_records.dart';
 import '../../core/kit.dart';
 import '../../../data/words/plural.dart';
 import '../../support/open_link.dart';
+import '../../support/step_clock.dart';
 
 // What `work` records say about a pane's feature branch (PR, CI, phases,
 // tasks), drawn where the person already looks: a line on the board, chips in
@@ -51,6 +52,14 @@ Color ciInk(Ds ds, WorkPr pr) => switch ((pr.state, pr.ci)) {
 
 /// `phase 2/4 Build`, or the record's status when no change is planned.
 String phaseWord(WorkProgress p) => 'phase ${p.phase}/${p.phases}${p.phaseTitle.isEmpty ? '' : ' ${p.phaseTitle}'}';
+
+/// `as of 12m ago` for records last read longer ago than a fresh read allows
+/// (the machine is offline or `work feed` fails), else null.
+String? asOfWord(DateTime? readAt, DateTime now) {
+  if (readAt == null) return null;
+  final age = now.difference(readAt);
+  return age > _readStaleAfter ? 'as of ${agoWord(age)}' : null;
+}
 
 /// `just now`, `4m ago`, `2h ago`, `3d ago`.
 String agoWord(Duration d) => d.inMinutes < 1
@@ -152,6 +161,22 @@ class WorkLine extends StatelessWidget {
       if (showNow && now != null) 'now $now',
     ].join(', ');
     final planned = p != null && p.total > 0;
+    // A machine whose last read is old (offline, or `work feed` failing) shows
+    // what it last said, marked, as the desktop's Board does (`as of 12m ago`).
+    final readAt = context.read<FleetRepository?>()?.work.of(machine.profile.id)?.readAt;
+    Widget asOf(Widget? before) => MinuteBuilder(
+      builder: (context, now) {
+        final stale = asOfWord(readAt, now);
+        return Wrap(
+          spacing: Gap.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ?before,
+            if (stale != null) Text(stale, style: caption),
+          ],
+        );
+      },
+    );
     return PressBuilder(
       minTapSize: kMinTap,
       semanticLabel: 'Work: $said',
@@ -164,16 +189,20 @@ class WorkLine extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (pr != null)
-              Wrap(
-                spacing: Gap.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text('#${pr.number}', style: Mono.small.copyWith(color: ds.textSecondary)),
-                  Text(ciWord(pr), style: caption.copyWith(color: ciInk(ds, pr))),
-                ],
+              asOf(
+                Wrap(
+                  spacing: Gap.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('#${pr.number}', style: Mono.small.copyWith(color: ds.textSecondary)),
+                    Text(ciWord(pr), style: caption.copyWith(color: ciInk(ds, pr))),
+                  ],
+                ),
               )
             else if (!planned)
-              Text('Work details', style: caption),
+              asOf(Text('Work details', style: caption))
+            else
+              asOf(null),
             if (planned)
               Row(
                 children: [
