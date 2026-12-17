@@ -387,7 +387,7 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
     final p = r.progress;
     final now = DateTime.now();
     final phases = r.phases;
-    final currentPhase = phases.where((ph) => ph.tasks.any((t) => !t.checked)).firstOrNull?.id;
+    final currentPhase = phases.where((ph) => ph.tasks.any((t) => !t.done)).firstOrNull?.id;
     final open = _picked ? _open : currentPhase;
     final readAge = now.difference(widget.read.readAt);
     final label = Type.secondary.copyWith(color: ds.textMuted);
@@ -575,23 +575,12 @@ class _PhaseRow extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: Gap.xs),
           child: Row(
             children: [
-              // The desktop work panel's phase mark: a tick when done, the
-              // working dot on the current phase, a ring for the rest. No
-              // number: the phase name carries it.
               SizedBox(
                 width: IconSize.row,
-                child: Center(
-                  child: complete
-                      ? Icon(LucideIcons.check, size: IconSize.inline, color: ds.done)
-                      : Container(
-                          width: Gap.sm,
-                          height: Gap.sm,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: current ? ds.working : null,
-                            border: current ? null : Border.all(color: ds.textTertiary),
-                          ),
-                        ),
+                child: Icon(
+                  open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  size: IconSize.inline,
+                  color: ds.textSecondary,
                 ),
               ),
               const SizedBox(width: Gap.sm),
@@ -603,6 +592,7 @@ class _PhaseRow extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: Gap.sm),
               Text('${phase.done}/${phase.tasks.length}', style: Mono.small.copyWith(color: ds.textMuted)),
             ],
           ),
@@ -620,7 +610,7 @@ class _PhaseTasks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ds = context.ds;
-    final current = phase.tasks.where((t) => !t.checked).firstOrNull;
+    final current = phase.tasks.where((t) => !t.done).firstOrNull;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Gap.md, Gap.xs, Gap.md, Gap.sm),
       child: Column(
@@ -635,15 +625,19 @@ class _PhaseTasks extends StatelessWidget {
                   SizedBox(
                     width: Gap.lg,
                     child: Text(
-                      t == current ? '›' : (t.checked ? '✓' : '○'),
+                      t.failed
+                          ? '!'
+                          : t == current
+                          ? '›'
+                          : (t.done ? '✓' : ''),
                       style: Mono.small.copyWith(
-                        color: t == current
-                            ? ds.working
-                            : t.failed
+                        color: t.failed
                             ? ds.dangerText
+                            : t == current
+                            ? ds.working
                             : t.verified
                             ? ds.done
-                            : t.checked
+                            : t.done
                             ? Color.lerp(ds.done, ds.surface, .5)
                             : ds.textTertiary,
                       ),
@@ -653,10 +647,24 @@ class _PhaseTasks extends StatelessWidget {
                   Text(t.id, style: Mono.small.copyWith(color: ds.textMuted)),
                   const SizedBox(width: Gap.sm),
                   Expanded(
-                    child: Text(
-                      t.text,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          if (t.failed)
+                            TextSpan(
+                              text: 'Check failed · ',
+                              style: Type.secondaryStrong.copyWith(color: ds.dangerText),
+                            )
+                          else if (t.checked && !t.done)
+                            TextSpan(
+                              text: 'Needs verification · ',
+                              style: Type.secondaryStrong.copyWith(color: ds.text),
+                            ),
+                          TextSpan(text: t.title),
+                        ],
+                      ),
                       style: Type.secondary.copyWith(
-                        color: t == current ? ds.text : (t.checked ? ds.textSecondary : ds.textMuted),
+                        color: t == current ? ds.text : (t.done ? ds.textSecondary : ds.textMuted),
                       ),
                     ),
                   ),

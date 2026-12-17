@@ -138,6 +138,40 @@ void main() {
     );
   });
 
+  test('the task number appears once without cutting a longer number', () {
+    expect(const WorkTask(id: '1.1', text: '1.1 Sign in').title, 'Sign in');
+    expect(const WorkTask(id: '1.1', text: '1.10 seconds').title, '1.10 seconds');
+  });
+
+  test('a checked task with a required check stays current until it passes', () {
+    for (final result in ['', 'fail', 'ok']) {
+      final record = _rec(
+        'x',
+        '/src',
+        extra: {
+          'progress': {
+            'grid': ['21', '0'],
+          },
+          'phases': [
+            {
+              'tasks': [
+                {'checked': true, 'verify': true, 'v': 'ok'},
+                {'checked': true, 'verify': true, 'v': result},
+              ],
+            },
+            {
+              'tasks': [
+                {'checked': false},
+              ],
+            },
+          ],
+        },
+      );
+      expect(record.phases.first.done, result == 'ok' ? 2 : 1);
+      expect(record.progress!.current, result == 'ok' ? (1, 0) : (0, 1));
+    }
+  });
+
   test('a PR never looked up says so, not that it has no checks', () {
     expect(ciWord(WorkPr.tryParse({'number': 26})!), 'not checked');
     expect(ciWord(WorkPr.tryParse({'number': 26, 'state': 'open', 'ci': 'none'})!), 'no checks');

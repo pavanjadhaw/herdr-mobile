@@ -60,14 +60,23 @@ class WorkTask {
     required this.id,
     required this.text,
     this.checked = false,
+    this.requiresVerification = false,
     this.verified = false,
     this.failed = false,
   });
 
   final String id;
   final String text;
+
+  /// Some feeds include the task number in both fields.
+  String get title => id.isNotEmpty && text.startsWith('$id ') ? text.substring(id.length).trimLeft() : text;
+
   final bool checked;
+  final bool requiresVerification;
   final bool verified;
+
+  // The feed counts a checked task only after its required check passes.
+  bool get done => checked && (!requiresVerification || verified);
 
   /// Its verify command last failed.
   final bool failed;
@@ -83,7 +92,7 @@ class WorkPhase {
   final String name;
   final List<WorkTask> tasks;
 
-  int get done => tasks.where((t) => t.checked).length;
+  int get done => tasks.where((t) => t.done).length;
 }
 
 /// A task's state on the task bar: `progress.grid`'s digit.
@@ -103,9 +112,33 @@ class WorkProgress {
     this.grid = const [],
   });
 
-  static WorkProgress? tryParse(Object? j) {
+  static WorkProgress? tryParse(Object? j, {List<WorkPhase> details = const []}) {
     if (j is! Map) return null;
     final grid = j['grid'];
+    // Grid digits alone cannot distinguish a checked task waiting for
+    // verification. Use details only when the phase and task counts match.
+    final marks = <List<WorkMark>>[
+      if (grid is List)
+        for (final p in grid)
+          if (p is String)
+            [
+              for (final c in p.split(''))
+                switch (c) {
+                  '2' => WorkMark.verified,
+                  '1' => WorkMark.ticked,
+                  _ => WorkMark.open,
+                },
+            ],
+    ];
+    if (details.length == marks.length) {
+      for (var i = 0; i < details.length; i++) {
+        final tasks = details[i].tasks;
+        if (tasks.length != marks[i].length) continue;
+        for (var j = 0; j < tasks.length; j++) {
+          if (!tasks[j].done) marks[i][j] = WorkMark.open;
+        }
+      }
+    }
     return WorkProgress(
       change: _text(j['change']),
       phase: _int(j['phase']),
@@ -114,19 +147,7 @@ class WorkProgress {
       done: _int(j['done']),
       total: _int(j['total']),
       firstOpen: _text(j['first_open']),
-      grid: [
-        if (grid is List)
-          for (final p in grid)
-            if (p is String)
-              [
-                for (final c in p.split(''))
-                  c == '2'
-                      ? WorkMark.verified
-                      : c == '1'
-                      ? WorkMark.ticked
-                      : WorkMark.open,
-              ],
-      ],
+      grid: marks,
     );
   }
 
@@ -214,7 +235,7 @@ class WorkRecord {
   ];
 
   late final WorkPr? pr = WorkPr.tryParse(_json['pr']);
-  late final WorkProgress? progress = WorkProgress.tryParse(_json['progress']);
+  late final WorkProgress? progress = WorkProgress.tryParse(_json['progress'], details: phases);
   late final List<WorkPhase> phases = [
     if (_json['phases'] case final List l)
       for (final p in l)
@@ -230,8 +251,9 @@ class WorkRecord {
                       id: '${t['id'] ?? ''}',
                       text: _text(t['text']) ?? '',
                       checked: t['checked'] == true,
+                      requiresVerification: t['verify'] == true || (t['verify'] == null && t['v'] == 'fail'),
                       verified: t['v'] == 'ok',
-                      failed: t['v'] == 'fail',
+                      failed: t['verify'] != false && t['v'] == 'fail',
                     ),
             ],
           ),
@@ -391,7 +413,7 @@ List<WorkLane> workLanesOf(Iterable<WorkRecord> all, WorkRecord base) {
         record: r,
       ),
     for (final p in base.phases)
-      if (p.id.isNotEmpty && !by.containsKey(p.id) && !p.tasks.every((t) => t.checked))
+      if (p.id.isNotEmpty && !by.containsKey(p.id) && !p.tasks.every((t) => t.done))
         (id: p.id, name: p.name, state: 'waiting', record: null),
   ];
   return out..sort((a, b) => _numericCompare(a.id, b.id));
