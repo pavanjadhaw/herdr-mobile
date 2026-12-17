@@ -23,6 +23,7 @@ machine that runs it.
 | Work tab progress `1 lane running · 6/7 phases done · tasks 19/21` | Work sheet Progress | Test "a lane's Work sheet" |
 | `lead.terminal` older records hold hc's JSON: ignored | `WorkRecord.leadTerminal` takes only an address | Test `work_records_test.dart` |
 | Running now: main commands and subagents with `state: running` (the feed carries only those, text cut to 200 chars) | Work sheet Progress: running commands, `N subagents` | Test "only running subagents count"; the live feed had nothing running at the check |
+| A blocked record (`work set status=blocked next=…`) needs you unless its session works: Needs you, the waiting count, the card shows `next`; Work tab says `needs you` | `FleetAgent.status` (#24): board, status line, triage, machine rows, notification `needs you · <next>`; no answer chips (prompts read only where herdr says blocked) | Test "a blocked record needs you"; S23 scratch record in and out of Needs you, 2026-12-18 |
 
 ## Known differences, on purpose
 
