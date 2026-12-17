@@ -545,7 +545,7 @@ String laneWaitWord(List<String> waits) => waits.isEmpty
 
 /// How many whole leading words every name shares (`Unit: a`, `Unit b` -> 1),
 /// so rows show only what differs. A name is never cut to nothing, and
-/// identical names are not cut at all (two `Claude Code` rows read `Code`).
+/// identical names are not cut at all (two `Claude Code` rows keep it whole).
 int sharedLead(List<String> names) {
   if (names.toSet().length < 2) return 0;
   final words = [for (final n in names) _words(n)];
