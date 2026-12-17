@@ -430,6 +430,7 @@ void main() {
     // Its own lane is open: its task shows, the others' do not.
     expect(find.textContaining('Task of Ui'), findsOneWidget);
     expect(find.textContaining('Task of Api'), findsNothing);
+    expect(find.text('Ticket'), findsNothing, reason: 'no row for a ticket that is not there');
     await teardownUi(tester, h);
   });
 }

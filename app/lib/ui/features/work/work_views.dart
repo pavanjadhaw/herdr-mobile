@@ -448,8 +448,9 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
             children: [
               Expanded(
                 child: Text(
-                  // As the desktop's `Lead · ichi · iki`: the machine, then its computer.
-                  '${isLead ? 'Lead' : 'Work'} · ${[widget.machine.profile.label, ?_otherComputer(widget.machine.profile)].join(' · ')}',
+                  // As the desktop's `Lead · iki · ichi` and its Board cards: the
+                  // computer, then the machine on it (desktop f8c53f4).
+                  '${isLead ? 'Lead' : 'Work'} · ${[?_otherComputer(widget.machine.profile), widget.machine.profile.label].join(' · ')}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Type.caption.copyWith(color: ds.textMuted),
@@ -551,12 +552,9 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
                     ],
                   ),
           ),
-          field(
-            'Ticket',
-            r.tickets.isEmpty
-                ? Text('none', style: label)
-                : Text(r.tickets.join(', '), style: Mono.small.copyWith(color: ds.text)),
-          ),
+          // No row for a ticket that is not there (desktop f8c53f4).
+          if (r.tickets.isNotEmpty)
+            field('Ticket', Text(r.tickets.join(', '), style: Mono.small.copyWith(color: ds.text))),
           if (r.branch.isNotEmpty) field('Branch', Text(r.branch, style: Mono.small.copyWith(color: ds.text))),
           field(
             'Progress',
