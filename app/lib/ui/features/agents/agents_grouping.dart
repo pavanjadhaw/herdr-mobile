@@ -505,7 +505,7 @@ BoardLayout boardLayout(
   for (final group in groupByStatus(rows, now: at).values) {
     for (final r in group) {
       final g = groups[r.key];
-      if (g != null && g.handedOff.contains(r.key)) continue;
+      if (g != null && (g.handedOff.contains(r.key) || g.hidden.contains(r.key))) continue;
       byStatus.putIfAbsent(g?.status ?? r.status, () => []).add(PaneItem(r));
     }
   }
@@ -617,8 +617,10 @@ class WorkGroup {
     required this.members,
     required this.lead,
     this.handedOff = const [],
+    this.hidden = const [],
     required this.names,
     required this.lanes,
+    this.running,
     required this.status,
   });
 
@@ -639,6 +641,10 @@ class WorkGroup {
   /// not listed, as the desktop does not list them; the header counts them.
   final List<String> handedOff;
 
+  /// Row keys of a lane's other tabs while a reviewer or fixer replaces its
+  /// session: one row per lane, the busiest, as the desktop does.
+  final List<String> hidden;
+
   /// What each member's row says, by row key: a lane's phase, else its own
   /// record's title, else the pane's, without the words they all share.
   final Map<String, String> names;
@@ -646,12 +652,16 @@ class WorkGroup {
   /// Lanes no member runs: `waiting` for a session, or `merged`.
   final List<WorkLane> lanes;
 
+  /// Lanes at work (running, reviewing, fixing, resolving), the header's
+  /// count on a lanes change; null when the work does not run as lanes.
+  final int? running;
+
   /// The loudest member's status, in [boardOrder]: the section it is in.
   final AgentStatus status;
 
   /// Sessions, the header's count. Lanes without one are not sessions: the
   /// desktop counts them too, the phone says only what runs.
-  int get count => members.length;
+  int get count => members.length - hidden.length;
 }
 
 /// The work groups of [rows], by member row key. [records]: each machine's
@@ -672,32 +682,54 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
   for (final MapEntry(key: key, value: members) in byKey.entries) {
     final all = records[members.first.machine.profile.id] ?? const <WorkRecord>[];
     final recs = {for (final m in members) m.work!}.toList();
-    final base = workGroupBase(recs, all);
+    final base = recs.map((r) => laneBaseOf(all, r)).nonNulls.firstOrNull ?? workGroupBase(recs, all);
+    final allLanes = workLanesOf(all, base);
     final lanes = [
-      for (final l in workLanesOf(all, base))
-        if (l.record == null || !recs.contains(l.record)) l,
+      for (final l in allLanes)
+        if (l.state != 'done' && (l.record == null || !recs.contains(l.record))) l,
     ];
     final handedOff = gone[key] ?? const <String>[];
-    if (members.length + handedOff.length < 2 && lanes.isEmpty) continue;
-    final said = [
+    // One row per lane: the loudest of its tabs (attention wins).
+    final best = <String, AgentRowData>{};
+    for (final m in members) {
+      if (m.work!.laneParent == null) continue;
+      final cur = best[m.work!.slug];
+      if (cur == null || boardOrder.indexOf(m.status) < boardOrder.indexOf(cur.status)) best[m.work!.slug] = m;
+    }
+    final hidden = [
       for (final m in members)
-        m.work!.laneParent != null && m.work!.laneName.isNotEmpty
-            ? phaseTitleOf(m.work!.laneName)
-            : m.work != base
-            ? m.work!.title
-            : m.title,
+        if (m.work!.laneParent != null && best[m.work!.slug] != m) m.key,
     ];
-    final cut = sharedLead(said);
+    final shown = [
+      for (final m in members)
+        if (!hidden.contains(m.key)) m,
+    ];
+    if (shown.length + handedOff.length < 2 && lanes.isEmpty && hidden.isEmpty) continue;
+    String said(AgentRowData m) {
+      final w = m.work!;
+      if (w.laneParent == null || w.laneName.isEmpty) return w != base ? w.title : m.title;
+      // A lane's row says what the lane is doing (reviewing, fixing, ...),
+      // unless it needs the person: the section says that.
+      final st = w.laneState;
+      return m.status == AgentStatus.blocked || st.isEmpty || st == 'running'
+          ? phaseTitleOf(w.laneName)
+          : '${phaseTitleOf(w.laneName)} · $st';
+    }
+
+    final says = [for (final m in shown) said(m)];
+    final cut = sharedLead(says);
     final status = boardOrder.firstWhere((s) => members.any((m) => m.status == s));
     final group = WorkGroup(
       key: key,
       machine: members.first.machine,
       base: base,
       members: [for (final m in members) m.key],
-      lead: members.firstWhere((m) => m.status == status),
+      lead: shown.firstWhere((m) => m.status == status),
       handedOff: handedOff,
-      names: {for (final (i, m) in members.indexed) m.key: withoutLead(said[i], cut)},
+      hidden: hidden,
+      names: {for (final (i, m) in shown.indexed) m.key: withoutLead(says[i], cut)},
       lanes: lanes,
+      running: allLanes.isEmpty ? null : allLanes.where((l) => liveLaneStates.contains(l.state)).length,
       status: status,
     );
     for (final k in [for (final m in members) m.key, ...handedOff]) {

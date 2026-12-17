@@ -84,9 +84,16 @@ class WorkTask {
 
 @immutable
 class WorkPhase {
-  const WorkPhase({required this.id, required this.name, required this.tasks});
+  const WorkPhase({required this.id, required this.name, required this.tasks, this.after});
 
   final String id;
+
+  /// The phase ids its `(after 1, 2)` marker names; null without a marker
+  /// (it waits for the phase above), empty for `(after none)`.
+  final List<String>? after;
+
+  /// Finished as denkit's lane plan counts it: every task ticked and verified.
+  bool get finished => tasks.every((t) => t.done);
 
   /// As `tasks.md` heads it: `2. Build`.
   final String name;
@@ -243,6 +250,7 @@ class WorkRecord {
           WorkPhase(
             id: '${p['id'] ?? ''}',
             name: _text(p['name']) ?? '',
+            after: p['after'] is List ? [for (final a in p['after'] as List) '$a'] : null,
             tasks: [
               if (p['tasks'] case final List ts)
                 for (final t in ts)
@@ -388,13 +396,38 @@ WorkRecord workGroupBase(List<WorkRecord> group, Iterable<WorkRecord> all) {
       group.first;
 }
 
-/// One lane of a change: its phase id and name, its state, and its record
-/// (null for a phase still `waiting` for one).
-typedef WorkLane = ({String id, String name, String state, WorkRecord? record});
+/// One lane of a change: its phase id and name, its state, its record (null
+/// for a phase `waiting` for one, or `done` without one), and the names of the
+/// unfinished phases a waiting one waits for.
+typedef WorkLane = ({String id, String name, String state, WorkRecord? record, List<String> waits});
 
-/// The lanes of [base] among [all]: the newest record per phase, then each
-/// unfinished phase without one as `waiting`, in phase order. Empty when
-/// [base] has no lanes and does not run as lanes.
+/// Lane states with a session at work (the desktop's `LIVE`).
+const liveLaneStates = {'running', 'reviewing', 'fixing', 'resolving'};
+
+/// The lanes base of any record on a lanes change: a lane's parent, the
+/// record itself when it runs lanes, or the base that owns its change (same
+/// repo: a change name can repeat across repos). Null when none.
+WorkRecord? laneBaseOf(Iterable<WorkRecord> all, WorkRecord? r) {
+  if (r == null) return null;
+  if (r.laneParent != null) return all.where((x) => x.slug == r.laneParent).firstOrNull;
+  if (r.lanes.isNotEmpty) return r;
+  final ch = r.openspec.firstOrNull;
+  if (ch == null) return null;
+  return all
+      .where(
+        (x) =>
+            x.lanes.isNotEmpty &&
+            x.laneParent == null &&
+            x.openspec.firstOrNull == ch &&
+            (r.repo.isEmpty || x.repo.isEmpty || x.repo == r.repo),
+      )
+      .firstOrNull;
+}
+
+/// The lanes of [base] among [all], as the desktop's `lanesOf`: the newest
+/// record per phase, then each phase without one, `done` when finished and
+/// else `waiting` with what it waits for, in phase order. Empty when [base]
+/// has no lanes and does not run as lanes.
 List<WorkLane> workLanesOf(Iterable<WorkRecord> all, WorkRecord base) {
   final by = <String, WorkRecord>{};
   for (final r in all) {
@@ -411,13 +444,44 @@ List<WorkLane> workLanesOf(Iterable<WorkRecord> all, WorkRecord base) {
         name: r.laneName.isEmpty ? id : r.laneName,
         state: r.laneState.isEmpty ? 'running' : r.laneState,
         record: r,
+        waits: const <String>[],
       ),
-    for (final p in base.phases)
-      if (p.id.isNotEmpty && !by.containsKey(p.id) && !p.tasks.every((t) => t.done))
-        (id: p.id, name: p.name, state: 'waiting', record: null),
   ];
+  final ph = base.phases;
+  // A running lane's ticks don't count: only a merged lane or a lane-less
+  // phase with every task done is finished.
+  final done = {
+    for (final l in out)
+      if (l.state == 'merged') l.id,
+    for (final p in ph)
+      if (p.id.isNotEmpty && !by.containsKey(p.id) && p.finished) p.id,
+  };
+  for (final (i, p) in ph.indexed) {
+    if (p.id.isEmpty || by.containsKey(p.id)) continue;
+    if (done.contains(p.id)) {
+      out.add((id: p.id, name: p.name, state: 'done', record: null, waits: const []));
+      continue;
+    }
+    final after = p.after ?? [if (i > 0) ph[i - 1].id];
+    out.add((
+      id: p.id,
+      name: p.name,
+      state: 'waiting',
+      record: null,
+      waits: [
+        for (final a in after)
+          if (!done.contains(a)) ph.where((q) => q.id == a).firstOrNull?.name ?? a,
+      ],
+    ));
+  }
   return out..sort((a, b) => _numericCompare(a.id, b.id));
 }
+
+/// What a waiting lane says it waits for: `after Foundation`, `after Ui, Api`,
+/// `after 3 phases`; `waiting` when nothing is named.
+String laneWaitWord(List<String> waits) => waits.isEmpty
+    ? 'waiting'
+    : 'after ${waits.length > 2 ? '${waits.length} phases' : waits.map(phaseTitleOf).join(', ')}';
 
 /// How many whole leading words every name shares (`Unit: a`, `Unit b` -> 1),
 /// so rows show only what differs. A name is never cut to nothing, and

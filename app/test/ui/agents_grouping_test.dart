@@ -855,6 +855,41 @@ void main() {
       expect([for (final l in e.whereType<AgentLine>()) l.last], [true, true, true, true]);
     });
 
+    test('one row per lane saying its state, and the header counts running lanes', () {
+      WorkRecord stated(String slug, String phase, String state) => rec(
+        slug,
+        extra: {
+          'lane': {
+            'parent': 'base',
+            'change': 'export',
+            'phases': [phase],
+            'name': '$phase. Unit: $slug',
+            'state': state,
+          },
+        },
+      );
+      final l1 = stated('l1', '1', 'reviewing'), l2 = stated('l2', '2', 'merged');
+      final layout = boardLayout(
+        [
+          // The implementer's tab and the reviewer's, both open on lane 1.
+          row('impl', AgentStatus.idle, work: l1),
+          row('rev', AgentStatus.working, work: l1),
+          row('b', AgentStatus.idle, work: base),
+        ],
+        const [],
+        attention,
+        now: noon,
+        records: {
+          m.profile.id: [base, l1, l2],
+        },
+      );
+      final e = boardEntries(layout);
+      final g = e.whereType<WorkGroupLine>().single.group;
+      expect(e.map(lineOf), ['h:working', 'g:base:2', 'rev=Unit: l1 · reviewing', 'b=pane b']);
+      expect(g.running, 1, reason: 'reviewing is at work, merged is not');
+      expect([for (final l in g.lanes) '${l.id}:${l.state}'], ['2:merged', '3:waiting']);
+    });
+
     test('the header opens the loudest session', () {
       final layout = boardLayout(
         [row('i', AgentStatus.idle, work: lane('l1', '1')), row('w', AgentStatus.working, work: lane('l2', '2'))],

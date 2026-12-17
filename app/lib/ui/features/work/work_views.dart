@@ -5,12 +5,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/models/work_record.dart';
+import '../../../data/repositories/agent_screens.dart' show PaneAgent;
 import '../../../data/repositories/fleet_repository.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/work_records.dart';
 import '../../core/kit.dart';
 import '../../../data/words/plural.dart';
 import '../../support/open_link.dart';
+import '../agents/agent_navigation.dart';
 
 // What `work` records say about a pane's feature branch (PR, CI, phases,
 // tasks), drawn where the person already looks: a line on the board, chips in
@@ -386,8 +388,15 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
     final pr = r.pr;
     final p = r.progress;
     final now = DateTime.now();
-    final phases = r.phases;
-    final currentPhase = phases.where((ph) => ph.tasks.any((t) => !t.done)).firstOrNull?.id;
+    // A lanes change has one phase list, the base's, whichever record on it
+    // this is (base, lane or linked), as the desktop's Work tab.
+    final base = laneBaseOf(widget.read.records, r);
+    final lanes = {for (final l in base == null ? const <WorkLane>[] : workLanesOf(widget.read.records, base)) l.id: l};
+    final onLanes = lanes.isNotEmpty;
+    final own = r.lanePhases.toSet();
+    final phases = onLanes ? base!.phases : r.phases;
+    final shownProgress = onLanes ? base!.progress : p;
+    final currentPhase = onLanes ? own.firstOrNull : phases.where((ph) => ph.tasks.any((t) => !t.done)).firstOrNull?.id;
     final open = _picked ? _open : currentPhase;
     final readAge = now.difference(widget.read.readAt);
     final label = Type.secondary.copyWith(color: ds.textMuted);
@@ -495,18 +504,26 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
           if (r.branch.isNotEmpty) field('Branch', Text(r.branch, style: Mono.small.copyWith(color: ds.text))),
           field(
             'Progress',
-            p == null
+            shownProgress == null
                 ? Text('no OpenSpec change', style: label)
                 : Text(
-                    'phase ${p.phase}/${p.phases} · tasks ${p.done}/${p.total}'
-                    '${p.verified > 0 ? ' · verified ${p.verified}' : ''}',
+                    [
+                      if (onLanes)
+                        '${lanes.values.where((l) => liveLaneStates.contains(l.state)).length} running'
+                      else
+                        'phase ${shownProgress.phase}/${shownProgress.phases}',
+                      'tasks ${shownProgress.done}/${shownProgress.total}',
+                      if (shownProgress.verified > 0) 'verified ${shownProgress.verified}',
+                    ].join(' · '),
                     style: value,
                   ),
           ),
           if (phases.isNotEmpty) ...[
             const SizedBox(height: Gap.sm),
             Text(
-              p?.change == null ? 'Phases' : 'OpenSpec · ${p!.change}',
+              shownProgress?.change == null
+                  ? 'Phases'
+                  : '${onLanes ? 'Phases' : 'OpenSpec'} · ${shownProgress!.change}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Type.labelStrong.copyWith(color: ds.textMuted),
@@ -515,7 +532,9 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
             for (final ph in phases) ...[
               _PhaseRow(
                 phase: ph,
-                current: ph.id == currentPhase,
+                current: onLanes ? own.contains(ph.id) : ph.id == currentPhase,
+                lane: lanes[ph.id],
+                onLane: _laneTap(lanes[ph.id], own),
                 open: ph.id == open,
                 onTap: () => setState(() {
                   _picked = true;
@@ -546,20 +565,63 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
       ),
     );
   }
+
+  /// Opens the session of a lane other than this record's, when one of its
+  /// panes is on this machine, as the desktop's lane state opens its tab.
+  VoidCallback? _laneTap(WorkLane? l, Set<String> own) {
+    final wt = l?.record?.worktree;
+    if (wt == null || own.contains(l!.id)) return null;
+    final w = normWorkPath(wt);
+    final pane = widget.machine.snapshot.panes.where((x) {
+      final c = normWorkPath(x.cwd);
+      return x.agent != null && (c == w || c.startsWith('$w/'));
+    }).firstOrNull;
+    if (pane == null) return null;
+    return () {
+      Navigator.of(context).pop();
+      unawaited(openAgent(context, PaneAgent(widget.machine.profile.id, pane.id)));
+    };
+  }
 }
 
 class _PhaseRow extends StatelessWidget {
-  const _PhaseRow({required this.phase, required this.current, required this.open, required this.onTap});
+  const _PhaseRow({
+    required this.phase,
+    required this.current,
+    required this.open,
+    required this.onTap,
+    this.lane,
+    this.onLane,
+  });
 
   final WorkPhase phase;
+
+  /// The phase the work is on; on a lanes change, this record's own lane.
   final bool current;
+
+  /// Its lane on a lanes change: the state said on the row.
+  final WorkLane? lane;
+
+  /// Opens the lane's session (its state word is the target).
+  final VoidCallback? onLane;
   final bool open;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final ds = context.ds;
-    final complete = phase.tasks.isNotEmpty && phase.done == phase.tasks.length;
+    final l = lane;
+    final complete = l != null
+        ? l.state == 'merged' || l.state == 'done'
+        : phase.tasks.isNotEmpty && phase.done == phase.tasks.length;
+    final word = l == null ? null : (l.state == 'waiting' ? laneWaitWord(l.waits) : l.state);
+    final wordInk = l == null
+        ? null
+        : liveLaneStates.contains(l.state)
+        ? ds.working
+        : complete
+        ? ds.done
+        : ds.textMuted;
     return Semantics(
       button: true,
       expanded: open,
@@ -592,6 +654,32 @@ class _PhaseRow extends StatelessWidget {
                   ),
                 ),
               ),
+              if (word != null) ...[
+                const SizedBox(width: Gap.sm),
+                Flexible(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onLane,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: kMinTap),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        widthFactor: 1,
+                        child: Text(
+                          word,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Type.caption.copyWith(
+                            color: wordInk,
+                            decoration: onLane == null ? null : TextDecoration.underline,
+                            decorationColor: wordInk,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: Gap.sm),
               Text('${phase.done}/${phase.tasks.length}', style: Mono.small.copyWith(color: ds.textMuted)),
             ],
@@ -863,7 +951,8 @@ class WorkGroupHeader extends StatelessWidget {
     required this.record,
     required this.machine,
     required this.count,
-    this.waiting = 0,
+    this.running,
+    this.queued = const [],
     this.handedOff = 0,
     required this.onTap,
     this.expanded = false,
@@ -874,9 +963,13 @@ class WorkGroupHeader extends StatelessWidget {
   final MachineConnection machine;
   final int count;
 
+  /// Lanes at work, said in place of the session count on a lanes change,
+  /// as the desktop's header does; null when the work runs no lanes.
+  final int? running;
+
   /// Lanes no session runs yet. Said in the header, not as rows: a lane row
   /// looked like an agent (owner, redesign 2026-12). Merged lanes are done and quiet.
-  final int waiting;
+  final List<WorkLane> queued;
 
   /// Sessions that handed off and are not listed: said, so nothing is cut silently.
   final int handedOff;
@@ -900,8 +993,8 @@ class WorkGroupHeader extends StatelessWidget {
       // The branch goes last: it is long and often the title's slug, so it is
       // what gets cut, not the ticket.
       subtitle: [
-        countOf(count, 'session'),
-        if (waiting > 0) '${countOf(waiting, 'lane')} queued',
+        if (running case final n? when n > 0) '$n running' else countOf(count, 'session'),
+        if (queued.isNotEmpty) _queuedWords(queued),
         if (handedOff > 0) '$handedOff handed off',
         ...record.tickets.take(1),
         if (record.branch.isNotEmpty) record.branch,
@@ -918,6 +1011,14 @@ class WorkGroupHeader extends StatelessWidget {
       onLongPress: () => unawaited(showWorkSheet(context, machine, record.slug)),
     );
   }
+}
+
+/// `2 lanes queued`, and what they wait for when they all wait for the same
+/// phases (`after Foundation`); the Work sheet says it per phase.
+String _queuedWords(List<WorkLane> queued) {
+  final waits = queued.first.waits;
+  final same = waits.isNotEmpty && queued.every((l) => l.waits.join('\n') == waits.join('\n'));
+  return '${countOf(queued.length, 'lane')} queued${same ? ' ${laneWaitWord(waits)}' : ''}';
 }
 
 /// The board's last row: `Work · 4 active · 1 review`, opening the Work page.

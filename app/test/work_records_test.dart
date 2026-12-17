@@ -1,5 +1,7 @@
 // Work records from `work feed`: how a pane finds its record, and when the
 // phone asks the machine.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/host/host_link.dart';
@@ -285,6 +287,84 @@ void main() {
     await tester.tap(find.text('5/9'));
     await tester.pump();
     expect(find.byType(SheetScaffold), findsOneWidget);
+    await teardownUi(tester, h);
+  });
+
+  testWidgets('a lane\'s Work sheet lists the whole change with lane states and opens on its own lane', (tester) async {
+    Map<String, Object?> phase(String id, String name, {bool done = false, List<String>? after}) => {
+      'id': id,
+      'name': '$id. $name',
+      'after': ?after,
+      'tasks': [
+        {'id': '$id.1', 'text': 'Task of $name', 'checked': done},
+      ],
+    };
+    Map<String, Object?> lane(String id, String name, String state) => {
+      'slug': 'app--x--$id',
+      'title': 'lane $id',
+      'worktree': '/home/dev/src/app.x--$id',
+      'lane': {
+        'parent': 'app--x',
+        'change': 'add-x',
+        'phases': [id],
+        'name': '$id. $name',
+        'state': state,
+      },
+    };
+    final h = await UiHarness.create([
+      (
+        profile: MachineProfile(id: 'a', label: 'ichi', host: 'a.example', username: 'dev'),
+        snapshot: snapshotWith([
+          (id: 'w1:p1', ws: 'w1', agent: 'claude', status: 'working'),
+        ], cwd: (id) => '/home/dev/src/app.x--2'),
+      ),
+    ]);
+    h.transports['a']!.onHostCall = (svc, method, args) async => {
+      'records': [
+        {
+          'slug': 'app--x',
+          'title': 'Add x',
+          'status': 'active',
+          'worktree': '/home/dev/src/app.x',
+          'openspec': ['add-x'],
+          'lanes': 'on',
+          'progress': {
+            'change': 'add-x',
+            'phase': 2,
+            'phases': 4,
+            'done': 1,
+            'total': 4,
+            'grid': ['1', '0', '0', '0'],
+          },
+          'phases': [
+            phase('1', 'Foundation', done: true),
+            phase('2', 'Ui', after: ['1']),
+            phase('3', 'Api', after: ['1']),
+            phase('4', 'Ship', after: ['2', '3']),
+          ],
+        },
+        lane('1', 'Foundation', 'merged'),
+        lane('2', 'Ui', 'running'),
+        lane('3', 'Api', 'reviewing'),
+      ],
+    };
+    h.fleet.work.refresh();
+    await pumpUi(tester, h);
+    unawaited(showWorkSheet(tester.element(find.byType(Scaffold).first), h.fleet.connection('a')!, 'app--x--2'));
+    await tester.pumpAndSettle();
+
+    for (final name in ['1. Foundation', '2. Ui', '3. Api', '4. Ship']) {
+      expect(find.text(name), findsOneWidget, reason: 'every phase of the change');
+    }
+    expect(find.text('merged'), findsOneWidget);
+    expect(find.text('running'), findsOneWidget);
+    expect(find.text('reviewing'), findsOneWidget);
+    expect(find.text('after Ui, Api'), findsOneWidget);
+    expect(find.text('Phases · add-x'), findsOneWidget);
+    expect(find.text('2 running · tasks 1/4'), findsOneWidget);
+    // Its own lane is open: its task shows, the others' do not.
+    expect(find.textContaining('Task of Ui'), findsOneWidget);
+    expect(find.textContaining('Task of Api'), findsNothing);
     await teardownUi(tester, h);
   });
 }

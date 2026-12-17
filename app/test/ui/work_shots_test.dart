@@ -169,7 +169,7 @@ List<Map<String, Object?>> _groupRecords(int lanes, {bool calm = false}) => [
         'change': 'export-csv',
         'phases': ['$i'],
         'name': '$i. ${_laneNames[(i - 1) % _laneNames.length]}',
-        'state': i == 1 ? 'merged' : 'running',
+        'state': i == 1 ? 'merged' : (i == 2 ? 'reviewing' : 'running'),
       },
     },
   _record('app--x', '/home/dev/src/app.x', title: 'X', pr: {'number': 7, 'state': 'open', 'ci': 'pass'}),
@@ -398,6 +398,30 @@ void main() {
         await shoot(tester, name, size, scale, (h) => const HomeShell(), group: group);
       });
     }
+  }
+
+  // A lane's Work sheet: the whole change, lane states, its own lane open.
+  for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
+    testWidgets('lane-sheet ${size.width.toInt()}x${size.height.toInt()} x$scale', (tester) async {
+      await shoot(
+        tester,
+        'lane-sheet',
+        size,
+        scale,
+        (h) => Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showWorkSheet(context, h.fleet.connection('a')!, 'app--export--p3'),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+        group: 3,
+        after: (tester, h) async => tester.tap(find.text('open')),
+      );
+    });
   }
 
   // Close done work: the header swiped open on its Close button, then the confirm sheet.
