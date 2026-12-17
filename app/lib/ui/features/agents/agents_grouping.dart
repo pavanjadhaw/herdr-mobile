@@ -781,6 +781,10 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
   return out;
 }
 
+/// `in review` for a resting session whose work record waits on review.
+String? inReviewWord(AgentRowData r) =>
+    (r.status == AgentStatus.idle || r.status == AgentStatus.done) && (r.work?.inReview ?? false) ? 'in review' : null;
+
 /// Whether [r]'s agent session handed off to a newer session (`work handoff`,
 /// its record's `handed_off`) and its tab is only left open: the desktop does
 /// not list it. One that waits for the person is still listed: attention wins.
@@ -1115,7 +1119,9 @@ List<AgentEntry> _sectionLines(
         last: last,
         front: blocked && i == 0 && !row.stale,
         name: group?.names[row.key],
-        word: group?.words[row.key],
+        // A lone session whose work waits on review says so, as the
+        // desktop's header does, instead of how long it has been idle.
+        word: group?.words[row.key] ?? (group == null ? inReviewWord(row) : null),
         group: group,
       ),
       SessionItem(:final session) => SessionLine(

@@ -235,6 +235,14 @@ class WorkRecord {
         (p != null && p.total > 0 && p.done == p.total);
   }
 
+  /// Waits on review, the desktop's "in review": status review, or its PR
+  /// open with every task done. A done record is over, not in review.
+  bool get inReview {
+    if (status == 'done') return false;
+    final p = progress;
+    return status == 'review' || (pr?.state.toLowerCase() == 'open' && p != null && p.total > 0 && p.done == p.total);
+  }
+
   String get next => _text(_json['next']) ?? '';
   String get repo => _text(_json['repo']) ?? '';
   String get branch => _text(_json['branch']) ?? '';
