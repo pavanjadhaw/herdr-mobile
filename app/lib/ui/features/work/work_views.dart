@@ -1051,6 +1051,7 @@ class WorkGroupHeader extends StatelessWidget {
     this.running,
     this.merged = 0,
     this.laneCount = 0,
+    this.working = 0,
     this.queued = const [],
     this.handedOff = 0,
     required this.onTap,
@@ -1069,6 +1070,9 @@ class WorkGroupHeader extends StatelessWidget {
   /// Of [laneCount] lanes, those merged: said while none runs.
   final int merged;
   final int laneCount;
+
+  /// Sessions at work, said in place of the count on work without lanes.
+  final int working;
 
   /// Lanes no session runs yet. Said in the header, not as rows: a lane row
   /// looked like an agent (owner, redesign 2026-12). Merged lanes are done and quiet.
@@ -1096,11 +1100,14 @@ class WorkGroupHeader extends StatelessWidget {
       // The branch goes last: it is long and often the title's slug, so it is
       // what gets cut, not the ticket.
       subtitle: [
-        // As the desktop: lanes at work, else how many merged, else sessions.
+        // As the desktop: lanes at work, else how many merged, else
+        // sessions at work, else sessions.
         if (running case final n? when n > 0)
           '$n running'
         else if (running != null && laneCount > 0)
           '$merged/$laneCount merged'
+        else if (running == null && working > 0)
+          '$working working'
         else
           countOf(count, 'session'),
         if (queued.isNotEmpty) _queuedWords(queued),

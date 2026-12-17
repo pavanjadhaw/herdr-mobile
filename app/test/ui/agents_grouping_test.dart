@@ -1055,6 +1055,16 @@ void main() {
       expect(boardEntries(layout).map(lineOf), ['h:working', 'x']);
     });
 
+    test('work without lanes counts its sessions at work for the header', () {
+      final x = rec('x');
+      WorkGroup groupOf(List<AgentStatus> st) => boardEntries(
+        boardLayout([for (final (i, s) in st.indexed) row('x$i', s, work: x)], const [], attention, now: noon),
+      ).whereType<WorkGroupLine>().single.group;
+      final busy = groupOf([AgentStatus.working, AgentStatus.idle, AgentStatus.working]);
+      expect((busy.running, busy.working, busy.count), (null, 2, 3));
+      expect(groupOf([AgentStatus.idle, AgentStatus.done]).working, 0);
+    });
+
     test('14 sessions on one change are one group of 14 rows', () {
       final layout = boardLayout(
         [for (var i = 0; i < 14; i++) row('s$i', AgentStatus.idle, work: lane('l$i', '${i + 1}'), ago: i)],
