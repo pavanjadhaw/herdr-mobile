@@ -854,6 +854,36 @@ void main() {
       expect([for (final l in e.whereType<AgentLine>()) l.last], [true, true, true, true]);
     });
 
+    test('a lone session resting on work that waits on review says in review', () {
+      final allDone = {'done': 3, 'total': 3, 'phase': 1, 'phases': 1};
+      final openPr = {'number': 7, 'state': 'open'};
+      final review = rec('r', extra: {'status': 'review'});
+      final prDone = rec('p', extra: {'status': 'active', 'pr': openPr, 'progress': allDone});
+      final prOpenTasks = rec(
+        'o',
+        extra: {
+          'status': 'active',
+          'pr': openPr,
+          'progress': {...allDone, 'done': 2},
+        },
+      );
+      final over = rec('d', extra: {'status': 'done', 'pr': openPr, 'progress': allDone});
+      final layout = boardLayout(
+        [
+          row('r', AgentStatus.idle, work: review),
+          row('p', AgentStatus.done, work: prDone),
+          row('pw', AgentStatus.working, work: rec('pw', extra: {'status': 'review'})),
+          row('o', AgentStatus.idle, work: prOpenTasks),
+          row('d', AgentStatus.idle, work: over),
+        ],
+        const [],
+        attention,
+        now: noon,
+      );
+      final words = {for (final l in boardEntries(layout).whereType<AgentLine>()) l.agent.key: l.word};
+      expect(words, {'r': 'in review', 'p': 'in review', 'pw': null, 'o': null, 'd': null});
+    });
+
     test('one row per lane saying its state, and the header counts running lanes', () {
       WorkRecord stated(String slug, String phase, String state) => rec(
         slug,
