@@ -650,7 +650,7 @@ class _PhaseRow extends StatelessWidget {
                 child: Text(
                   phase.name,
                   style: (current ? Type.secondaryStrong : Type.secondary).copyWith(
-                    color: complete || current ? ds.text : ds.textSecondary,
+                    color: complete || current || liveLaneStates.contains(l?.state) ? ds.text : ds.textSecondary,
                   ),
                 ),
               ),
