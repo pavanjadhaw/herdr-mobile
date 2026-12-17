@@ -35,6 +35,6 @@ class HostWork {
     if (answer is! Map || answer['records'] is! List) {
       throw const HostException('bad_response', 'work.feed answered something else');
     }
-    return [for (final r in answer['records'] as List) ?WorkRecord.tryParse(r)];
+    return parseWorkFeed(answer['records'] as List);
   }
 }
