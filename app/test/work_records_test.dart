@@ -111,6 +111,20 @@ void main() {
       expect(workRecordFor([_rec('none', null)], '/src'), isNull);
     });
 
+    test('a live record claims its lead wherever it runs, before the folder', () {
+      Map<String, Object?> lead(String t) => {
+        'lead': {'terminal': t},
+      };
+      final recs = [
+        _rec('main', '/src/app'),
+        _rec('led', '/src/app.feat-x', extra: lead('t69')),
+        _rec('over', '/src/app.old', extra: {'status': 'done', ...lead('t70')}),
+      ];
+      expect(workRecordFor(recs, '/src/app', paneId: 't69')?.slug, 'led', reason: 'resumed outside its worktree');
+      expect(workRecordFor(recs, '/src/app', paneId: 't70')?.slug, 'main', reason: 'done work leads nothing');
+      expect(workRecordFor(recs, '/src/app', paneId: 't1')?.slug, 'main');
+    });
+
     test('Windows and WSL spellings of one folder match', () {
       final recs = [_rec('win', r'C:\Src\App\')];
       expect(workRecordFor(recs, '/mnt/c/src/app/lib')?.slug, 'win');
