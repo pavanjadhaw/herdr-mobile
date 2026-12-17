@@ -8,8 +8,11 @@ import 'package:herdr_mobile/data/host/host_link.dart';
 import 'package:herdr_mobile/data/models/herdr_models.dart' as h;
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/models/work_record.dart';
+import 'package:herdr_mobile/data/repositories/attention_set.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 import 'package:herdr_mobile/ui/features/work/work_views.dart';
+import 'package:herdr_mobile/ui/shell/home_shell.dart';
+import 'package:provider/provider.dart';
 
 import 'ui/ui_harness.dart';
 
