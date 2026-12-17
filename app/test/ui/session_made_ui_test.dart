@@ -615,6 +615,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
+  /// Thumbnails decode on the engine's real clock: waits (wall clock, wide)
+  /// until [n] are drawn, so a loaded runner never fails it.
+  Future<void> decoded(WidgetTester tester, int n) async {
+    final end = DateTime.now().add(const Duration(seconds: 30));
+    while (find.byType(RawImage).evaluate().length < n && DateTime.now().isBefore(end)) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
   Future<void> closeSheet(WidgetTester tester) async {
     await tester.tapAt(const Offset(200, 20));
     await _settle(tester);
@@ -814,6 +824,7 @@ void main() {
     expect(d.dy == c.dy && c.dy == b.dy, isTrue, reason: 'three on a row');
     expect(a.dy, greaterThan(b.dy));
     expect(a.dx, d.dx, reason: 'the fourth starts the next row');
+    await decoded(tester, 4);
     expect(find.byType(RawImage), findsNWidgets(4), reason: 'the real pictures, small');
   });
 
@@ -823,6 +834,7 @@ void main() {
 
     expect(find.text('gone.png'), findsOneWidget);
     expect(find.byIcon(HerdrIcons.pictureOff), findsOneWidget);
+    await decoded(tester, 1);
     expect(find.byType(RawImage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

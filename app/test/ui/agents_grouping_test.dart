@@ -205,7 +205,12 @@ void main() {
       h.transports['b']!.failure = const HerdrTransportException('no herdr socket at /s');
       h.transports['b']!.onHostCall = (service, method, args) async => {'running': false, 'socket': '/s'};
       h.fleet.connections.last.reconnect();
-      await pumpEventQueue(times: 100);
+      // The probe is real async work: wait for it (wall clock, wide), not a
+      // count of event-queue turns, which a loaded runner outlasts.
+      final end = DateTime.now().add(const Duration(seconds: 20));
+      while (!(AgentsOverview.of(h.fleet).troubled.singleOrNull?.muxDown ?? false) && DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
 
       final troubled = AgentsOverview.of(h.fleet).troubled.single;
       expect(troubled.label, 'm-b');
