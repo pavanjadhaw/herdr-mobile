@@ -520,9 +520,9 @@ void main() {
       await echo.start();
       final rig = _rig(targetPort: () => echo.port, idle: const Duration(milliseconds: 150));
       final info = await rig.host.open(const PortForward('localhost', 4999, machineName: 'm'));
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-      await expectLater(Socket.connect(InternetAddress.loopbackIPv4, info.port), throwsA(isA<SocketException>()));
-      expect(rig.host.livePorts, isEmpty);
+      // Polled, not a fixed wait: a busy machine stops the listener later than 450 ms.
+      await eventually(() => rig.host.livePorts.isEmpty, timeout: _idleStopBound, reason: 'the listener to stop idle');
+      await _expectRefused(info.port);
       final back = await rig.host.open(const PortForward('localhost', 4999, machineName: 'm'));
       expect((back.port, back.token), (info.port, info.token));
     });

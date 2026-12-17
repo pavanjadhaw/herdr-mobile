@@ -911,8 +911,12 @@ void main() {
 
       await tapChip(tester, 'Media');
       await _settle(tester);
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
-      await tester.pump(const Duration(milliseconds: 300));
+      // The stat and the decode are real work off the test clock: wait for
+      // the picture, not a fixed time (under a full suite 200 ms was too short).
+      for (var i = 0; i < 100 && find.byType(RawImage).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
       expect(find.text('intro.mp4'), findsOneWidget);
       expect(find.text('Screenshot'), findsOneWidget);
       expect(find.byType(RawImage), findsOneWidget, reason: 'the returned picture is its own thumbnail');
