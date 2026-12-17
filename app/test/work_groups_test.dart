@@ -69,7 +69,13 @@ void main() {
   });
 
   test('one change name in two repos makes two groups', () {
-    WorkRecord on(String repo) => _rec('r$repo', extra: {'repo': repo, 'openspec': ['walk']});
+    WorkRecord on(String repo) => _rec(
+      'r$repo',
+      extra: {
+        'repo': repo,
+        'openspec': ['walk'],
+      },
+    );
     expect(workGroupKey(on('a')), isNot(workGroupKey(on('b'))));
   });
 
