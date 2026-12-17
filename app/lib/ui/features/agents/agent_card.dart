@@ -207,11 +207,8 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
     final a = _agent;
     final prompt = _promptIn(preview);
     // An agent that waits only because its work record is blocked has no
-    // prompt on its screen: the record's `next` is its question, and the
-    // answer is a reply (no chips to approve with).
-    final work = a.work;
-    final recordAsks = prompt == null && a.status == AgentStatus.blocked && !a.stale && work?.status == 'blocked';
-    final question = prompt?.question ?? (recordAsks && work!.next.isNotEmpty ? work.next : null);
+    // prompt on its screen: the answer is a reply (no chips to approve with).
+    final question = prompt?.question ?? recordQuestion(a);
     final subject = prompt?.subject ?? '';
     final chipsHeight = prompt == null ? 0.0 : ReplyChips.heightFor(prompt);
     final canReply = !a.stale;
@@ -675,7 +672,7 @@ class AgentCompactRow extends StatelessWidget {
               // Flush at the gutter: the section says the state, the mono time says how long.
               title: name ?? agent.title,
               subtitle: name != null ? null : agent.subtitle,
-              subtitle2: name != null ? null : agent.meta,
+              subtitle2: name != null ? null : (recordQuestion(agent) ?? agent.meta),
               below: name != null || agent.work == null
                   ? null
                   : WorkLine(record: agent.work!, machine: agent.machine, showNow: false, paneId: agent.paneId),
@@ -717,3 +714,12 @@ class AgentCompactRow extends StatelessWidget {
 /// word, so it drops under the subtitle.
 bool _stackTime(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(1) > 1.25 || MediaQuery.sizeOf(context).width < 340;
+
+/// The question of an agent that waits on the person through its blocked work
+/// record (`work set status=blocked next='<question>'`): the record's `next`.
+/// Null when it does not wait that way or the record names no question.
+String? recordQuestion(AgentRowData a) {
+  final work = a.work;
+  if (a.status != AgentStatus.blocked || a.stale || work == null || work.status != 'blocked') return null;
+  return work.next.isEmpty ? null : work.next;
+}
