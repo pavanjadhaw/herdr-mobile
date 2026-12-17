@@ -867,6 +867,7 @@ void main() {
           'progress': {...allDone, 'done': 2},
         },
       );
+      final prNoTasks = rec('n', extra: {'status': 'active', 'pr': openPr});
       final over = rec('d', extra: {'status': 'done', 'pr': openPr, 'progress': allDone});
       final layout = boardLayout(
         [
@@ -874,6 +875,7 @@ void main() {
           row('p', AgentStatus.done, work: prDone),
           row('pw', AgentStatus.working, work: rec('pw', extra: {'status': 'review'})),
           row('o', AgentStatus.idle, work: prOpenTasks),
+          row('n', AgentStatus.idle, work: prNoTasks),
           row('d', AgentStatus.idle, work: over),
         ],
         const [],
@@ -881,7 +883,7 @@ void main() {
         now: noon,
       );
       final words = {for (final l in boardEntries(layout).whereType<AgentLine>()) l.agent.key: l.word};
-      expect(words, {'r': 'in review', 'p': 'in review', 'pw': null, 'o': null, 'd': null});
+      expect(words, {'r': 'in review', 'p': 'in review', 'pw': null, 'o': null, 'n': 'in review', 'd': null});
     });
 
     test('one row per lane saying its state, and the header counts running lanes', () {
