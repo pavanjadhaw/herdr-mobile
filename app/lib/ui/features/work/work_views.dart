@@ -135,11 +135,14 @@ class WorkBar extends StatelessWidget {
 /// The board's work line: `#412 CI running · phase 2/4 Build 5/9`, the task
 /// bar, and (with [showNow]) `Now 2.4 …`. A tap opens the work sheet.
 class WorkLine extends StatelessWidget {
-  const WorkLine({super.key, required this.record, required this.machine, this.showNow = true});
+  const WorkLine({super.key, required this.record, required this.machine, this.showNow = true, this.paneId});
 
   final WorkRecord record;
   final MachineConnection machine;
   final bool showNow;
+
+  /// The pane whose row this is: the sheet says `Lead` when it is the lead's.
+  final String? paneId;
 
   @override
   Widget build(BuildContext context) {
@@ -157,7 +160,7 @@ class WorkLine extends StatelessWidget {
     return PressBuilder(
       minTapSize: kMinTap,
       semanticLabel: 'Work: $said',
-      onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
+      onTap: () => unawaited(showWorkSheet(context, machine, record.slug, paneId: paneId)),
       builder: (context, pressed) => Container(
         color: pressed ? ds.pressTint : null,
         padding: const EdgeInsets.symmetric(vertical: Gap.sm),
@@ -218,10 +221,13 @@ class WorkLine extends StatelessWidget {
 /// record has no plan. A tap opens the work sheet. Nothing when the folder
 /// has no record.
 class WorkStatus extends StatelessWidget {
-  const WorkStatus({super.key, required this.machine, required this.cwd});
+  const WorkStatus({super.key, required this.machine, required this.cwd, this.paneId});
 
   final MachineConnection machine;
   final String? cwd;
+
+  /// The session's terminal pane: the sheet says `Lead` when it is the lead's.
+  final String? paneId;
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +263,7 @@ class WorkStatus extends StatelessWidget {
     return PressBuilder(
       minTapSize: kMinTap,
       semanticLabel: 'Work details: $said',
-      onTap: () => unawaited(showWorkSheet(context, machine, r.slug)),
+      onTap: () => unawaited(showWorkSheet(context, machine, r.slug, paneId: paneId)),
       builder: (context, pressed) => Container(
         margin: const EdgeInsets.only(left: Gap.gutter, top: Gap.sm, right: Gap.gutter),
         padding: const EdgeInsets.symmetric(vertical: Gap.md),
@@ -328,7 +334,8 @@ class WorkStatus extends StatelessWidget {
 }
 
 /// The record [slug] of [machine], kept current while the sheet is open.
-Future<void> showWorkSheet(BuildContext context, MachineConnection machine, String slug) {
+/// [paneId]: the session it was opened from, when one.
+Future<void> showWorkSheet(BuildContext context, MachineConnection machine, String slug, {String? paneId}) {
   final work = context.read<FleetRepository>().work;
   return showAppSheet<void>(
     context,
@@ -358,7 +365,7 @@ Future<void> showWorkSheet(BuildContext context, MachineConnection machine, Stri
                 onPressed: () => unawaited(openInBrowser(url)),
               ),
           ],
-          child: _WorkSheetBody(record: r, machine: machine, read: read!),
+          child: _WorkSheetBody(record: r, machine: machine, read: read!, paneId: paneId),
         );
       },
     ),
@@ -366,11 +373,12 @@ Future<void> showWorkSheet(BuildContext context, MachineConnection machine, Stri
 }
 
 class _WorkSheetBody extends StatefulWidget {
-  const _WorkSheetBody({required this.record, required this.machine, required this.read});
+  const _WorkSheetBody({required this.record, required this.machine, required this.read, this.paneId});
 
   final WorkRecord record;
   final MachineConnection machine;
   final MachineWork read;
+  final String? paneId;
 
   @override
   State<_WorkSheetBody> createState() => _WorkSheetBodyState();
@@ -398,6 +406,11 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
     final shownProgress = onLanes ? base!.progress : p;
     final currentPhase = onLanes ? own.firstOrNull : phases.where((ph) => ph.tasks.any((t) => !t.done)).firstOrNull?.id;
     final open = _picked ? _open : currentPhase;
+    // As the desktop's Work tab: `Lead` on the lead's own session, and a
+    // lane's link to its lead.
+    final isLead = widget.paneId != null && r.leadTerminal == widget.paneId;
+    final parent = r.laneParent == null ? null : widget.read.records.where((x) => x.slug == r.laneParent).firstOrNull;
+    final toLead = _paneTap(parent?.leadTerminal);
     final readAge = now.difference(widget.read.readAt);
     final label = Type.secondary.copyWith(color: ds.textMuted);
     final value = Type.secondary.copyWith(color: ds.text);
@@ -433,7 +446,7 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
             children: [
               Expanded(
                 child: Text(
-                  'Work · ${widget.machine.profile.label}',
+                  '${isLead ? 'Lead' : 'Work'} · ${widget.machine.profile.label}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Type.caption.copyWith(color: ds.textMuted),
@@ -451,6 +464,46 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
             header: true,
             child: Text(r.title, style: Type.title.copyWith(color: ds.text)),
           ),
+          if (r.laneParent != null)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Lane · phase ${r.lanePhases.firstOrNull ?? ''} of ${parent?.title ?? r.laneParent}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: label,
+                  ),
+                ),
+                if (toLead != null) ...[
+                  const SizedBox(width: Gap.md),
+                  Semantics(
+                    button: true,
+                    label: 'Open the lead session',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: toLead,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: kMinTap, minWidth: kMinTap),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          widthFactor: 1,
+                          child: Text(
+                            'Lead',
+                            style: Type.secondary.copyWith(
+                              color: ds.text,
+                              decoration: TextDecoration.underline,
+                              decorationColor: ds.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           if (r.summary.isNotEmpty) ...[
             const SizedBox(height: Gap.xs),
             Text(r.summary, style: Type.secondary.copyWith(color: ds.textSecondary)),
@@ -564,6 +617,16 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
         ],
       ),
     );
+  }
+
+  /// Opens the session in pane [id] of this machine, when it is there.
+  VoidCallback? _paneTap(String? id) {
+    final pane = id == null ? null : widget.machine.paneById(id);
+    if (pane == null) return null;
+    return () {
+      Navigator.of(context).pop();
+      unawaited(openAgent(context, PaneAgent(widget.machine.profile.id, pane.id)));
+    };
   }
 
   /// Opens the session of a lane other than this record's, when one of its

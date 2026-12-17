@@ -546,7 +546,8 @@ BoardLayout boardLayout(
   }
 
   // A group's rows together, where its first row is, loudest first: its
-  // waiting row leads, so it can be the card in front of Needs you.
+  // waiting row leads, so it can be the card in front of Needs you. Then the
+  // work's lead, as the desktop lists it first.
   List<BoardItem> together(List<BoardItem> items) {
     final out = <BoardItem>[];
     final placed = <String>{};
@@ -560,7 +561,12 @@ BoardLayout boardLayout(
               for (final (i, m) in items.indexed)
                 if (m is PaneItem && groups[m.row.key] == g) (i, m),
             ]..sort((a, b) {
-              final byStatus = boardOrder.indexOf(a.$2.row.status).compareTo(boardOrder.indexOf(b.$2.row.status));
+              int rank(PaneItem m) => m.row.status == AgentStatus.blocked
+                  ? 0
+                  : m.row.key == g.leadRow
+                  ? 1
+                  : 2 + boardOrder.indexOf(m.row.status);
+              final byStatus = rank(a.$2).compareTo(rank(b.$2));
               return byStatus != 0 ? byStatus : a.$1.compareTo(b.$1);
             });
         out.addAll(mine.map((m) => m.$2));
@@ -621,6 +627,7 @@ class WorkGroup {
     required this.names,
     required this.lanes,
     this.running,
+    this.leadRow,
     required this.status,
   });
 
@@ -655,6 +662,11 @@ class WorkGroup {
   /// Lanes at work (running, reviewing, fixing, resolving), the header's
   /// count on a lanes change; null when the work does not run as lanes.
   final int? running;
+
+  /// The row key of the work's lead ([WorkRecord.leadTerminal]): listed
+  /// first, after what needs the person, with the word `lead`. Null when no
+  /// member is the lead.
+  final String? leadRow;
 
   /// The loudest member's status, in [boardOrder]: the section it is in.
   final AgentStatus status;
@@ -718,6 +730,16 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
 
     final says = [for (final m in shown) said(m)];
     final cut = sharedLead(says);
+    final leadPane = base.leadTerminal;
+    final leadRow = leadPane == null
+        ? null
+        : shown.where((m) => m.work!.laneParent == null && m.paneId == leadPane).firstOrNull;
+    // The lead's row says so, as a lane's says its state; needs you wins.
+    String named(int i, AgentRowData m) {
+      final n = withoutLead(says[i], cut);
+      return m == leadRow && m.status != AgentStatus.blocked ? '$n · lead' : n;
+    }
+
     final status = boardOrder.firstWhere((s) => members.any((m) => m.status == s));
     final group = WorkGroup(
       key: key,
@@ -727,9 +749,10 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
       lead: shown.firstWhere((m) => m.status == status),
       handedOff: handedOff,
       hidden: hidden,
-      names: {for (final (i, m) in shown.indexed) m.key: withoutLead(says[i], cut)},
+      names: {for (final (i, m) in shown.indexed) m.key: named(i, m)},
       lanes: lanes,
       running: allLanes.isEmpty ? null : allLanes.where((l) => liveLaneStates.contains(l.state)).length,
+      leadRow: leadRow?.key,
       status: status,
     );
     for (final k in [for (final m in members) m.key, ...handedOff]) {

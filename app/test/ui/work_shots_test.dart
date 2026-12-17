@@ -159,6 +159,8 @@ List<Map<String, Object?>> _groupRecords(int lanes, {bool calm = false}) => [
     ),
     'openspec': ['export-csv'],
     'lanes': 'on',
+    // The base's session in a 3-session group; a lane's pane with 14.
+    'lead': {'terminal': 'w1:p1', 'machine': 'build-box'},
   },
   for (var i = 1; i <= lanes; i++)
     {
@@ -400,28 +402,34 @@ void main() {
     }
   }
 
-  // A lane's Work sheet: the whole change, lane states, its own lane open.
-  for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
-    testWidgets('lane-sheet ${size.width.toInt()}x${size.height.toInt()} x$scale', (tester) async {
-      await shoot(
-        tester,
-        'lane-sheet',
-        size,
-        scale,
-        (h) => Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => showWorkSheet(context, h.fleet.connection('a')!, 'app--export--p3'),
-                child: const Text('open'),
+  // A lane's Work sheet: the whole change, lane states, its own lane open,
+  // the Lead link; and the lead's own, headed Lead.
+  for (final (name, slug, pane) in [
+    ('lane-sheet', 'app--export--p3', 'w1:p0'),
+    ('lead-sheet', 'app--export', 'w1:p1'),
+  ]) {
+    for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
+      testWidgets('$name ${size.width.toInt()}x${size.height.toInt()} x$scale', (tester) async {
+        await shoot(
+          tester,
+          name,
+          size,
+          scale,
+          (h) => Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => showWorkSheet(context, h.fleet.connection('a')!, slug, paneId: pane),
+                  child: const Text('open'),
+                ),
               ),
             ),
           ),
-        ),
-        group: 3,
-        after: (tester, h) async => tester.tap(find.text('open')),
-      );
-    });
+          group: 3,
+          after: (tester, h) async => tester.tap(find.text('open')),
+        );
+      });
+    }
   }
 
   // Close done work: the header swiped open on its Close button, then the confirm sheet.

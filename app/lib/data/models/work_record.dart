@@ -282,6 +282,14 @@ class WorkRecord {
   String? get laneChange => _json['lane'] is Map ? _text((_json['lane'] as Map)['change']) : null;
   String get laneName => _json['lane'] is Map ? _text((_json['lane'] as Map)['name']) ?? '' : '';
 
+  /// The lead's terminal on the record's machine (`lead: {terminal}`, `t39`):
+  /// the session the person talks to about the work. A lane is never a lead.
+  /// The hc pane id is the terminal's address, so it names the lead's pane.
+  // shortcut: the desktop prefers the `work.role=lead` hc label, which the host
+  // does not send the phone; `work handoff` moves both, so the record suffices.
+  String? get leadTerminal =>
+      laneParent == null && _json['lead'] is Map ? _text((_json['lead'] as Map)['terminal']) : null;
+
   /// The OpenSpec changes the record is linked to.
   List<String> get openspec => [
     if (_json['openspec'] case final List l)

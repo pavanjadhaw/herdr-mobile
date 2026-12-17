@@ -249,7 +249,7 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
                   _Subtitle(text: a.subtitle),
                   if (a.meta.isNotEmpty) _Subtitle(text: a.meta, quiet: true),
                   if (stackTime) StateTime(agent: a),
-                  if (a.work case final work?) WorkLine(record: work, machine: a.machine),
+                  if (a.work case final work?) WorkLine(record: work, machine: a.machine, paneId: a.paneId),
                   const SizedBox(height: Gap.md),
                   if (prompt != null) ...[
                     QuestionWash(
@@ -664,7 +664,7 @@ class AgentCompactRow extends StatelessWidget {
               subtitle2: name != null ? null : agent.meta,
               below: name != null || agent.work == null
                   ? null
-                  : WorkLine(record: agent.work!, machine: agent.machine, showNow: false),
+                  : WorkLine(record: agent.work!, machine: agent.machine, showNow: false, paneId: agent.paneId),
               titleMaxLines: name != null ? 1 : 2,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
