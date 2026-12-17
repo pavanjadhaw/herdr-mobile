@@ -111,7 +111,7 @@ void main() {
       expect(workRecordFor([_rec('none', null)], '/src'), isNull);
     });
 
-    test('a live record claims its lead wherever it runs, before the folder', () {
+    test('a label names the record before the folder; a lead is its record outside any', () {
       Map<String, Object?> lead(String t) => {
         'lead': {'terminal': t},
       };
@@ -120,7 +120,18 @@ void main() {
         _rec('led', '/src/app.feat-x', extra: lead('t69')),
         _rec('over', '/src/app.old', extra: {'status': 'done', ...lead('t70')}),
       ];
-      expect(workRecordFor(recs, '/src/app', paneId: 't69')?.slug, 'led', reason: 'resumed outside its worktree');
+      expect(
+        workRecordFor(recs, '/src/app', paneId: 't69', slug: 'led')?.slug,
+        'led',
+        reason: 'resumed outside its worktree',
+      );
+      expect(workRecordFor(recs, '/home', paneId: 't69')?.slug, 'led', reason: 'no label, no worktree: the lead');
+      expect(
+        workRecordFor(recs, '/src/app', paneId: 't69')?.slug,
+        'main',
+        reason: 'a reused id never beats the folder',
+      );
+      expect(workRecordFor(recs, '/src/app', slug: 'gone')?.slug, 'main', reason: 'a label naming no record');
       expect(workRecordFor(recs, '/src/app', paneId: 't70')?.slug, 'main', reason: 'done work leads nothing');
       expect(workRecordFor(recs, '/src/app', paneId: 't1')?.slug, 'main');
     });

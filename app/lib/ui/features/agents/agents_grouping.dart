@@ -227,8 +227,9 @@ AgentRowData agentRow(FleetAgent a, {required bool showMachine}) {
     machine: a.machine,
     paneId: pane.id,
     status: pane.status,
-    // A pane with no title is named after its agent.
-    title: title,
+    // A pane with no title is named after its agent. The session `work` opened
+    // for a record's pull request is that (desktop d089f4f).
+    title: pane.workRole == 'pr' ? 'Pull request' : title,
     subtitle: subtitle,
     meta: metaLine(a, title: title, subtitle: subtitle),
     stale: a.stale,

@@ -353,6 +353,8 @@ class Pane {
     this.tokens = const {},
     this.restoreError,
     this.pinned = false,
+    this.workRecord,
+    this.workRole,
   });
 
   factory Pane.fromJson(Map<String, dynamic> j) {
@@ -381,6 +383,8 @@ class Pane {
       tokens: _textMap(j['tokens']),
       restoreError: _hostText(j['restore_error']),
       pinned: j['pinned'] == true,
+      workRecord: _hostText(j['work_record']),
+      workRole: _hostText(j['work_role']),
     );
   }
 
@@ -429,6 +433,12 @@ class Pane {
   /// section.
   final bool pinned;
 
+  /// The terminal's `work.record` and `work.role` labels (herdr-core), which
+  /// `work` sets on a record's lead and its pull request session: they name the
+  /// session's record wherever it runs, and its part in it (`lead`, `pr`).
+  final String? workRecord;
+  final String? workRole;
+
   bool get isAgent => agent != null;
 
   Map<String, dynamic> toJson() => {
@@ -449,6 +459,8 @@ class Pane {
     if (tokens.isNotEmpty) 'tokens': tokens,
     if (restoreError != null) 'restore_error': restoreError,
     if (pinned) 'pinned': true,
+    if (workRecord != null) 'work_record': workRecord,
+    if (workRole != null) 'work_role': workRole,
   };
 
   @override
@@ -470,7 +482,9 @@ class Pane {
       mapEquals(other.stateLabels, stateLabels) &&
       mapEquals(other.tokens, tokens) &&
       other.restoreError == restoreError &&
-      other.pinned == pinned;
+      other.pinned == pinned &&
+      other.workRecord == workRecord &&
+      other.workRole == workRole;
 
   @override
   int get hashCode => Object.hash(
@@ -491,6 +505,8 @@ class Pane {
     _mapHash(tokens),
     restoreError,
     pinned,
+    workRecord,
+    workRole,
   );
 
   Pane withStatus(AgentStatus status) => Pane(
@@ -511,6 +527,8 @@ class Pane {
     tokens: tokens,
     restoreError: restoreError,
     pinned: pinned,
+    workRecord: workRecord,
+    workRole: workRole,
   );
 
   Pane withCompletionSeq(int? seq) => Pane(
@@ -531,6 +549,8 @@ class Pane {
     tokens: tokens,
     restoreError: restoreError,
     pinned: pinned,
+    workRecord: workRecord,
+    workRole: workRole,
   );
 }
 
@@ -556,6 +576,8 @@ const paneWireFields = <String, Object>{
   'tokens': true,
   'restore_error': true,
   'pinned': true,
+  'work_record': true,
+  'work_role': true,
 };
 
 /// What of a `session.snapshot` the models above read, as a projection the
