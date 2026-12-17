@@ -915,12 +915,14 @@ class WorkScreen extends StatelessWidget {
           final all = [for (final (_, read) in machines) ...read.records.where((r) => r.laneParent == null)];
           final active = all.where((r) => r.status == 'active' || r.status == 'blocked').length;
           final review = all.where((r) => r.status == 'review').length;
+          final ready = readyForReview(all).length;
           return CustomScrollView(
             slivers: [
               SliverLargeTitle(
                 title: 'Work',
                 subtitle: Text(
                   [
+                    if (ready > 0) '${countOf(ready, 'PR')} ready',
                     if (active > 0) '$active active',
                     if (review > 0) '$review review',
                     if (active + review == 0) countOf(all.length, 'record'),
@@ -971,11 +973,12 @@ class WorkScreen extends StatelessWidget {
     );
   }
 
-  /// Parents only, what needs a person first: blocked, review, active, idle, done.
+  /// Parents only, what needs a person first: blocked, a PR ready for them
+  /// (the board's `PRs ready` lands here), review, active, idle, done.
   static List<WorkRecord> _ordered(List<WorkRecord> records) {
-    const rank = {'blocked': 0, 'review': 1, 'active': 2, 'idle': 3};
-    return records.where((r) => r.laneParent == null).toList()
-      ..sort((a, b) => (rank[a.status] ?? 4).compareTo(rank[b.status] ?? 4));
+    const rank = {'blocked': 0, 'review': 2, 'active': 3, 'idle': 4};
+    int of(WorkRecord r) => r.status != 'blocked' && r.prReady ? 1 : rank[r.status] ?? 5;
+    return records.where((r) => r.laneParent == null).toList()..sort((a, b) => of(a).compareTo(of(b)));
   }
 }
 
@@ -1041,6 +1044,11 @@ class _WorkRow extends StatelessWidget {
                   p.phases > 1 ? '${p.phase}/${p.phases} · ${p.done}/${p.total}' : '${p.done}/${p.total}',
                   style: Mono.fact.copyWith(color: ds.textSecondary),
                 ),
+              ],
+              // A PR ready for the person opens from its row: the second tap from the board's `PRs ready`.
+              if (r.prReady && (pr!.url?.startsWith('https://') ?? false)) ...[
+                const Spacer(),
+                TextAction(label: 'Open PR', onTap: () => unawaited(openInBrowser(pr.url!))),
               ],
             ],
           ),
