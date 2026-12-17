@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
+import 'package:herdr_mobile/data/models/work_record.dart';
 import 'package:herdr_mobile/data/repositories/notification_settings.dart';
 import 'package:herdr_mobile/data/repositories/pane_previews.dart';
 import 'package:herdr_mobile/data/services/notifier.dart';
@@ -336,6 +337,35 @@ void main() {
   );
 
   final cases = <String, (Widget Function(UiHarness), Future<void> Function(WidgetTester, UiHarness)?)>{
+    'rulers': (
+      (h) => Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(Gap.gutter),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final grid in [
+                  ['0'],
+                  ['2', '0'],
+                  ['220'],
+                  ['2', '2', '0'],
+                  ['22222', '22000', '000'],
+                  ['2222222222', '2222220', '00', '000000', '00', '00'],
+                  List.filled(14, '22000'),
+                  List.filled(20, '2222220000'),
+                ]) ...[
+                  Text('${grid.join().length} / ${grid.length}', style: Type.caption.copyWith(color: Ds.ink.text)),
+                  WorkBar(progress: WorkProgress.tryParse({'grid': grid})!),
+                  const SizedBox(height: Gap.md),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      null,
+    ),
     'board': ((h) => const HomeShell(), null),
     'board-end': (
       (h) => const HomeShell(),

@@ -1,9 +1,11 @@
 // Work records from `work feed`: how a pane finds its record, and when the
 // phone asks the machine.
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/host/host_link.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/models/work_record.dart';
+import 'package:herdr_mobile/ui/core/kit.dart';
 import 'package:herdr_mobile/ui/features/work/work_views.dart';
 
 import 'ui/ui_harness.dart';
@@ -34,6 +36,68 @@ Map<String, Object?> _feedRecord(String worktree) => {
 };
 
 void main() {
+  testWidgets('short plans stay grouped even across empty phases', (tester) async {
+    for (final sizes in [
+      [1],
+      [2],
+      [3],
+      [1, 0, 2],
+      [1, 1, 1],
+    ]) {
+      final total = sizes.reduce((a, b) => a + b);
+      final progress = WorkProgress(
+        phase: 1,
+        phases: sizes.length,
+        done: 0,
+        total: total,
+        grid: [for (final n in sizes) List.filled(n, WorkMark.open)],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: Center(child: WorkBar(progress: progress)),
+        ),
+      );
+      final bar = find.byType(WorkBar);
+      final marks = find.descendant(of: bar, matching: find.byType(ColoredBox));
+      expect(marks, findsNWidgets(total));
+      expect(tester.getTopLeft(marks.first).dx, tester.getTopLeft(bar).dx);
+      expect(tester.getTopRight(marks.last).dx - tester.getTopLeft(marks.first).dx, lessThanOrEqualTo(44));
+    }
+  });
+
+  testWidgets('a narrow ruler fits many phases and a dense task list', (tester) async {
+    for (final grid in [
+      List.filled(14, List.filled(5, WorkMark.open)),
+      List.filled(20, List.filled(10, WorkMark.open)),
+      List.filled(40, [WorkMark.open]),
+      [List.filled(400, WorkMark.open)],
+    ]) {
+      final progress = WorkProgress(
+        phase: 1,
+        phases: grid.length,
+        done: 0,
+        total: grid.expand((p) => p).length,
+        grid: grid,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: Center(
+            child: SizedBox(width: 240, child: WorkBar(progress: progress)),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final n = grid.first.length;
+      if (grid.length > 1 && n > 1) {
+        final marks = find.descendant(of: find.byType(WorkBar), matching: find.byType(ColoredBox));
+        double gapBefore(int i) => tester.getTopLeft(marks.at(i)).dx - tester.getTopRight(marks.at(i - 1)).dx;
+        expect(gapBefore(n), greaterThan(2 * gapBefore(1)));
+      }
+    }
+  });
+
   group('a pane finds the record of its worktree', () {
     test('the longest worktree holding the folder wins', () {
       final recs = [_rec('repo', '/src/app'), _rec('feature', '/src/app/.wt/feat-x'), _rec('other', '/src/apple')];
@@ -72,6 +136,40 @@ void main() {
       })!.current,
       isNull,
     );
+  });
+
+  test('the task number appears once without cutting a longer number', () {
+    expect(const WorkTask(id: '1.1', text: '1.1 Sign in').title, 'Sign in');
+    expect(const WorkTask(id: '1.1', text: '1.10 seconds').title, '1.10 seconds');
+  });
+
+  test('a checked task with a required check stays current until it passes', () {
+    for (final result in ['', 'fail', 'ok']) {
+      final record = _rec(
+        'x',
+        '/src',
+        extra: {
+          'progress': {
+            'grid': ['21', '0'],
+          },
+          'phases': [
+            {
+              'tasks': [
+                {'checked': true, 'verify': true, 'v': 'ok'},
+                {'checked': true, 'verify': true, 'v': result},
+              ],
+            },
+            {
+              'tasks': [
+                {'checked': false},
+              ],
+            },
+          ],
+        },
+      );
+      expect(record.phases.first.done, result == 'ok' ? 2 : 1);
+      expect(record.progress!.current, result == 'ok' ? (1, 0) : (0, 1));
+    }
   });
 
   test('a PR never looked up says so, not that it has no checks', () {
@@ -183,6 +281,10 @@ void main() {
     expect(find.text('CI running'), findsOneWidget);
     expect(find.text('5/9'), findsOneWidget);
     expect(find.text('no PR'), findsNothing, reason: 'the other pane has no record and no line');
+    expect(tester.getSize(find.byType(WorkLine)).height, greaterThanOrEqualTo(kMinTap));
+    await tester.tap(find.text('5/9'));
+    await tester.pump();
+    expect(find.byType(SheetScaffold), findsOneWidget);
     await teardownUi(tester, h);
   });
 }

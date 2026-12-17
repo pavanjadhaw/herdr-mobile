@@ -21,6 +21,7 @@ import 'package:herdr_mobile/ui/features/agent_session/session_select.dart';
 import 'package:herdr_mobile/ui/features/agent_session/tool_rows.dart' show FoldRail, commandOutputLines, toolTextLines;
 import 'package:herdr_mobile/ui/features/agent_session/transcript_rows.dart';
 import 'package:herdr_mobile/ui/features/agent_session/transcript_view.dart';
+import 'package:herdr_mobile/ui/features/work/work_views.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -100,6 +101,17 @@ Finder strip(String text) =>
     find.descendant(of: find.byType(StatusStrip), matching: find.textContaining(text, findRichText: true));
 
 void main() {
+  testWidgets('landscape typing gives the work block space back to chat until the keyboard closes', (tester) async {
+    await pumpScreen(tester, FakeAgentSession(), size: const Size(892, 412));
+    expect(find.byType(WorkStatus), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 440);
+    await tester.pump();
+    expect(find.byType(WorkStatus), findsNothing);
+    tester.view.resetViewInsets();
+    await tester.pump();
+    expect(find.byType(WorkStatus), findsOneWidget);
+  });
+
   tearDown(() {
     debugRowBuilt = null;
     debugRegionBuilt = null;
