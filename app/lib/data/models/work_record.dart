@@ -473,11 +473,12 @@ DateTime? _time(Object? v) => v is String ? DateTime.tryParse(v) : null;
 // session on it), else a record. Grouped by record fields only, never by
 // parsing branch names (a lane's branch is `<base>--<phase>`).
 
-/// The group [r] belongs to: `c:<change>` or `r:<worktree>`; null without a record.
+/// The group [r] belongs to: `c:<repo>|<change>` (a change name can repeat
+/// across repos, desktop 717cbf2) or `r:<worktree>`; null without a record.
 String? workGroupKey(WorkRecord? r) {
   if (r == null) return null;
   final change = r.laneChange ?? r.openspec.firstOrNull;
-  return change != null ? 'c:$change' : 'r:${normWorkPath(r.worktree)}';
+  return change != null ? 'c:${r.repo}|$change' : 'r:${normWorkPath(r.worktree)}';
 }
 
 /// The record a group is about: its lane's parent in [all] (the machine's
