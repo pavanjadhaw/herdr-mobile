@@ -79,7 +79,8 @@ class WaitingRecord {
   /// The work's card: the lanes base when a lane waits.
   final WorkRecord record;
 
-  /// What it asks: the waiting record's `next` (empty when it names none).
+  /// What it asks: its `next`, a waiting lane's when the base names none
+  /// (empty when neither does).
   final String question;
 
   String get key => 'record/${machine.profile.id}/${record.slug}';
@@ -110,7 +111,9 @@ List<(WorkRecord, String)> recordsWaitingAlone(
     if (all.contains(AgentStatus.blocked)) continue;
     final lane = lanes.where((l) => l.status == 'blocked' && !inside(l).contains(AgentStatus.working)).firstOrNull;
     if (lane != null) {
-      out.add((r, lane.next));
+      // The base's next says which phase waits and on what (`lanes: 6/7
+      // phases merged; phase 7 waits: ...`), as the desktop's card shows it.
+      out.add((r, r.next.isNotEmpty ? r.next : lane.next));
     } else if (r.status == 'blocked' && !all.contains(AgentStatus.working)) {
       out.add((r, r.next));
     }
