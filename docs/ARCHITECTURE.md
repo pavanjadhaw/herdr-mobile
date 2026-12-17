@@ -548,6 +548,8 @@ records, which the board joins to panes by worktree. It is run only when that
 script's text has `cmd_feed` (an older `work` given an unknown word starts an
 agent session), with no argument from the phone, and killed after 10 s
 (`rust/crates/host/src/svc/work.rs`, `app/lib/data/repositories/work_records.dart`).
+What the phone shows of them follows herdr desktop's work mods; `docs/PARITY.md`
+lists each desktop feature, its phone screen and how it was checked.
 
 ### The sign-in terminal
 
