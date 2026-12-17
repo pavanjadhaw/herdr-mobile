@@ -52,7 +52,7 @@ void main() {
   });
 
   test('the group key is the change, else the worktree, else none', () {
-    expect(workGroupKey(_lane('l1', '1')), 'c:add-x');
+    expect(workGroupKey(_lane('l1', '1')), 'c:|add-x');
     expect(
       workGroupKey(
         _rec(
@@ -62,10 +62,15 @@ void main() {
           },
         ),
       ),
-      'c:add-x',
+      'c:|add-x',
     );
     expect(workGroupKey(_rec('r', worktree: '/mnt/c/src/x/')), 'r:c:/src/x');
     expect(workGroupKey(null), isNull);
+  });
+
+  test('one change name in two repos makes two groups', () {
+    WorkRecord on(String repo) => _rec('r$repo', extra: {'repo': repo, 'openspec': ['walk']});
+    expect(workGroupKey(on('a')), isNot(workGroupKey(on('b'))));
   });
 
   test('14 sessions on one change share one key', () {
@@ -80,7 +85,7 @@ void main() {
                 },
               ),
     ];
-    expect(recs.map(workGroupKey).toSet(), {'c:add-x'});
+    expect(recs.map(workGroupKey).toSet(), {'c:|add-x'});
   });
 
   test('the base is the lane parent, else the record that is not a lane', () {
