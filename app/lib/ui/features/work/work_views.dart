@@ -49,7 +49,11 @@ String ciWord(WorkPr pr) => switch ((pr.state, pr.ci)) {
 /// red PR is not waiting for the person's review.
 String reviewWord(WorkPr pr) {
   if (pr.state != 'open') return 'Waiting for review';
-  if (pr.review == 'approved') return pr.ci == 'fail' ? 'Approved, CI failed' : 'Approved, ready to merge';
+  if (pr.review == 'approved') {
+    if (pr.ci == 'fail') return 'Approved, CI failed';
+    if (pr.conflict) return 'Approved, conflicts with its base';
+    return pr.draft ? 'Approved, still a draft' : 'Approved, ready to merge';
+  }
   if (pr.review == 'changes_requested') return 'Changes requested';
   if (pr.ci == 'fail') return 'CI failed';
   if (pr.conflict) return 'Conflicts with its base';
