@@ -14,6 +14,7 @@ import 'package:herdr_mobile/ui/features/work/work_views.dart';
 import 'package:herdr_mobile/ui/shell/home_shell.dart';
 import 'package:provider/provider.dart';
 
+import 'support/shot.dart' show loadAppFonts;
 import 'ui/ui_harness.dart';
 
 WorkRecord _rec(
@@ -579,50 +580,56 @@ void main() {
     await teardownUi(tester, h);
   });
 
-  testWidgets('a PR ready for the person is two taps from the board: PRs ready, then Open PR on its row', (
-    tester,
-  ) async {
-    final h = await UiHarness.create([
-      (
-        profile: MachineProfile(id: 'a', label: 'rei', host: 'a.example', username: 'dev'),
-        snapshot: snapshotWith([(id: 'w1:p1', ws: 'w1', agent: 'claude', status: 'working')]),
-      ),
-    ]);
-    Map<String, Object?> rec(String slug, String status, Map<String, Object?> pr, [Map<String, Object?>? extra]) => {
-      'slug': slug,
-      'title': 'Work $slug',
-      'status': status,
-      'worktree': '/w/$slug',
-      'pr': {'number': slug.hashCode % 900 + 10, 'url': 'https://github.com/o/r/pull/$slug', 'state': 'open', ...pr},
-      ...?extra,
-    };
-    const green = {'ci': 'pass'};
-    h.transports['a']!.onHostCall = (svc, method, args) async => {
-      'records': [
-        rec('idle1', 'idle', {'ci': 'running'}),
-        rec('ready', 'active', green),
-        rec('parked', 'parked', green),
-        rec('draft', 'active', {...green, 'draft': true}),
-        rec('conflict', 'active', {...green, 'conflict': true}),
-        rec('over', 'done', green),
-        rec('lane', 'active', green, {
-          'lane': {'parent': 'ready', 'state': 'running'},
-        }),
-        // The same PR read through a hub record counts once.
-        {...rec('ready', 'active', green), 'slug': 'hub--ready'},
-      ],
-    };
-    h.fleet.work.refresh();
-    await pumpUi(tester, h);
+  group('ready PRs', () {
+    // The status line's fit is measured in the app's fonts: the test font's wide glyphs push the button past the cut.
+    setUpAll(loadAppFonts);
+    testWidgets('a PR ready for the person is two taps from the board: PRs ready, then Open PR on its row', (
+      tester,
+    ) async {
+      final h = await UiHarness.create([
+        (
+          profile: MachineProfile(id: 'a', label: 'rei', host: 'a.example', username: 'dev'),
+          snapshot: snapshotWith([(id: 'w1:p1', ws: 'w1', agent: 'claude', status: 'working')]),
+        ),
+      ]);
+      Map<String, Object?> rec(String slug, String status, Map<String, Object?> pr, [Map<String, Object?>? extra]) => {
+        'slug': slug,
+        'title': 'Work $slug',
+        'status': status,
+        'worktree': '/w/$slug',
+        'pr': {'number': slug.hashCode % 900 + 10, 'url': 'https://github.com/o/r/pull/$slug', 'state': 'open', ...pr},
+        ...?extra,
+      };
+      const green = {'ci': 'pass'};
+      h.transports['a']!.onHostCall = (svc, method, args) async => {
+        'records': [
+          rec('idle1', 'idle', {'ci': 'running'}),
+          rec('ready', 'active', green),
+          rec('parked', 'parked', green),
+          rec('draft', 'active', {...green, 'draft': true}),
+          rec('conflict', 'active', {...green, 'conflict': true}),
+          rec('over', 'done', green),
+          rec('asks', 'blocked', green),
+          rec('lane', 'active', green, {
+            'lane': {'parent': 'ready', 'state': 'running'},
+          }),
+          // The same PR read through a hub record counts once.
+          {...rec('ready', 'active', green), 'slug': 'hub--ready'},
+        ],
+      };
+      h.fleet.work.refresh();
+      await pumpUi(tester, h);
 
-    expect(find.text('2 PRs ready'), findsOneWidget);
-    await tester.tap(find.text('2 PRs ready'));
-    await tester.pumpAndSettle();
-    expect(find.byType(WorkScreen), findsOneWidget);
-    expect(find.text('Open PR'), findsNWidgets(3), reason: 'ready, parked and the hub copy of ready');
-    final titles = [for (final t in tester.widgetList<Text>(find.textContaining(RegExp(r'^Work [a-z]')))) t.data];
-    expect(titles.first, 'Work ready', reason: 'ready PRs come first');
-    expect(titles.last, isNot(anyOf('Work ready', 'Work parked')));
-    await teardownUi(tester, h);
+      expect(find.text('2 PRs ready'), findsOneWidget);
+      await tester.tap(find.text('2 PRs ready'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkScreen), findsOneWidget);
+      expect(find.text('Ready for you'), findsOneWidget);
+      expect(find.text('Open PR'), findsNWidgets(2), reason: 'ready and parked, once each, out of their machine list');
+      final titles = [for (final t in tester.widgetList<Text>(find.textContaining(RegExp(r'^Work [a-z]')))) t.data];
+      expect(titles.first, 'Work ready', reason: 'ready PRs come first');
+      expect(titles.last, isNot(anyOf('Work ready', 'Work parked')));
+      await teardownUi(tester, h);
+    });
   });
 }

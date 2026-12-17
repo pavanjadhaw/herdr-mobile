@@ -265,8 +265,9 @@ class WorkRecord {
         p.done == p.total;
   }
 
-  /// Its PR waits on the person ([WorkPr.ready]); done work is over, whatever its PR.
-  bool get prReady => status != 'done' && (pr?.ready ?? false);
+  /// Its PR waits on the person ([WorkPr.ready]). Done work is over whatever
+  /// its PR, and blocked work needs them first (Needs you, as the desktop Board).
+  bool get prReady => status != 'done' && status != 'blocked' && (pr?.ready ?? false);
 
   String get next => _plain(_json['next']) ?? '';
   String get repo => _text(_json['repo']) ?? '';

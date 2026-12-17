@@ -915,7 +915,16 @@ class WorkScreen extends StatelessWidget {
           final all = [for (final (_, read) in machines) ...read.records.where((r) => r.laneParent == null)];
           final active = all.where((r) => r.status == 'active' || r.status == 'blocked').length;
           final review = all.where((r) => r.status == 'review').length;
-          final ready = readyForReview(all).length;
+          // Ready PRs lead the page across machines (the board's `PRs ready` lands here), once each, and
+          // leave their machine's list.
+          final seen = <String>{};
+          final readyRows = [
+            for (final (machine, read) in machines)
+              for (final r in read.records)
+                if (r.prReady && r.laneParent == null && seen.add(r.pr!.url ?? '${r.slug}#${r.pr!.number}'))
+                  (machine, read, r),
+          ];
+          final ready = readyRows.length;
           return CustomScrollView(
             slivers: [
               SliverLargeTitle(
@@ -938,6 +947,19 @@ class WorkScreen extends StatelessWidget {
                     message: 'Machines whose work command has feed show their records here.',
                   ),
                 ),
+              if (readyRows.isNotEmpty) ...[
+                const SliverToBoxAdapter(child: SectionLabel(label: 'Ready for you')),
+                SliverList.list(
+                  children: [
+                    for (final (machine, read, r) in readyRows)
+                      _WorkRow(
+                        record: r,
+                        machine: machine,
+                        lanes: read.records.where((l) => l.laneParent == r.slug).toList(),
+                      ),
+                  ],
+                ),
+              ],
               for (final (machine, read) in machines) ...[
                 SliverToBoxAdapter(
                   child: SectionLabel(
@@ -957,11 +979,12 @@ class WorkScreen extends StatelessWidget {
                 SliverList.list(
                   children: [
                     for (final r in _ordered(read.records))
-                      _WorkRow(
-                        record: r,
-                        machine: machine,
-                        lanes: read.records.where((l) => l.laneParent == r.slug).toList(),
-                      ),
+                      if (!r.prReady)
+                        _WorkRow(
+                          record: r,
+                          machine: machine,
+                          lanes: read.records.where((l) => l.laneParent == r.slug).toList(),
+                        ),
                   ],
                 ),
               ],
@@ -973,12 +996,11 @@ class WorkScreen extends StatelessWidget {
     );
   }
 
-  /// Parents only, what needs a person first: blocked, a PR ready for them
-  /// (the board's `PRs ready` lands here), review, active, idle, done.
+  /// Parents only, what needs a person first: blocked, review, active, idle, done.
   static List<WorkRecord> _ordered(List<WorkRecord> records) {
-    const rank = {'blocked': 0, 'review': 2, 'active': 3, 'idle': 4};
-    int of(WorkRecord r) => r.status != 'blocked' && r.prReady ? 1 : rank[r.status] ?? 5;
-    return records.where((r) => r.laneParent == null).toList()..sort((a, b) => of(a).compareTo(of(b)));
+    const rank = {'blocked': 0, 'review': 1, 'active': 2, 'idle': 3};
+    return records.where((r) => r.laneParent == null).toList()
+      ..sort((a, b) => (rank[a.status] ?? 4).compareTo(rank[b.status] ?? 4));
   }
 }
 
