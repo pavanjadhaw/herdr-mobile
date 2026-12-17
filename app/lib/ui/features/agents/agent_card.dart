@@ -206,6 +206,13 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
     final sel = rowSelect(context, paneRef(_agent.key));
     final a = _agent;
     final prompt = _promptIn(preview);
+    // An agent that waits only because its work record is blocked has no
+    // prompt on its screen: the record's `next` is its question, and the
+    // answer is a reply (no chips to approve with).
+    final work = a.work;
+    final recordAsks = prompt == null && a.status == AgentStatus.blocked && !a.stale && work?.status == 'blocked';
+    final question = prompt?.question ?? (recordAsks && work!.next.isNotEmpty ? work.next : null);
+    final subject = prompt?.subject ?? '';
     final chipsHeight = prompt == null ? 0.0 : ReplyChips.heightFor(prompt);
     final canReply = !a.stale;
     final scaler = MediaQuery.textScalerOf(context);
@@ -235,7 +242,7 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
           onTap: sel.active ? _pick : () => _open(take()),
           onLongPress: () => _pick(feedback: false),
           selected: sel.active ? sel.selected : null,
-          semanticLabel: _semanticLabel(prompt),
+          semanticLabel: _semanticLabel(question, subject),
           builder: (context, pressed) => AnimatedContainer(
             duration: Motion.pressing(pressed),
             curve: Motion.easeOut,
@@ -251,10 +258,10 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
                   if (stackTime) StateTime(agent: a),
                   if (a.work case final work?) WorkLine(record: work, machine: a.machine),
                   const SizedBox(height: Gap.md),
-                  if (prompt != null) ...[
+                  if (question != null) ...[
                     QuestionWash(
-                      question: prompt.question,
-                      subject: prompt.subject,
+                      question: question,
+                      subject: subject,
                       // Room for the `Reply…` that floats over the wash's end.
                       trailing: canReply ? SizedBox(width: replyRoom) : null,
                       onReadAll: _more,
@@ -301,13 +308,13 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
             _replyAt(
               // The text's right edge and the centre of the line it ends, from
               // the card's bottom right.
-              right: _pad + (prompt != null ? Gap.md : Gap.sm + Gap.hair),
-              centre: prompt != null
+              right: _pad + (question != null ? Gap.md : Gap.sm + Gap.hair),
+              centre: question != null
                   ? _pad +
                         chipsHeight +
                         Gap.md +
                         Gap.md +
-                        _questionLastLine(prompt, context, box.maxWidth, replyRoom) / 2
+                        _questionLastLine(question, subject, context, box.maxWidth, replyRoom) / 2
                   : _pad + Gap.sm + _PreviewPanel.lineOf(context) / 2,
               width: replyWidth,
               title: a.title,
@@ -348,23 +355,23 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
 
   /// The height of the wash's last line: the `Read all` row when the wash
   /// cuts its text, else the subject's (or the question's) last line.
-  double _questionLastLine(PromptInfo prompt, BuildContext context, double cardWidth, double replyRoom) {
+  double _questionLastLine(String question, String subject, BuildContext context, double cardWidth, double replyRoom) {
     final scaler = MediaQuery.textScalerOf(context);
     // The slab's inset and the wash's.
     final width = cardWidth - 2 * (_pad + Gap.md) - replyRoom;
-    if (QuestionWash.cuts(prompt.question, prompt.subject, width, scaler, Directionality.of(context))) return kMinTap;
-    return _lineOf(prompt.subject.isEmpty ? Type.prompt : Mono.input, scaler);
+    if (QuestionWash.cuts(question, subject, width, scaler, Directionality.of(context))) return kMinTap;
+    return _lineOf(subject.isEmpty ? Type.prompt : Mono.input, scaler);
   }
 
-  String _semanticLabel(PromptInfo? prompt) => [
+  String _semanticLabel(String? question, String subject) => [
     _agent.status.label,
     _agent.title,
     if (_agent.subtitle.isNotEmpty) _agent.subtitle,
     if (_agent.meta.isNotEmpty) _agent.meta,
     if (_agent.stale) 'offline',
-    if (prompt != null)
-      'Asks: ${prompt.question.replaceAll('\n', ' ')}'
-          '${prompt.subject.isEmpty ? '' : '. ${prompt.subject.replaceAll('\n', ', ')}'}',
+    if (question != null)
+      'Asks: ${question.replaceAll('\n', ' ')}'
+          '${subject.isEmpty ? '' : '. ${subject.replaceAll('\n', ', ')}'}',
   ].join(', ');
 
   /// The slab's inner edge: the page gutter, so the dock lines up with the

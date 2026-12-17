@@ -4,9 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/host/host_link.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
+import 'package:herdr_mobile/data/models/herdr_models.dart';
 import 'package:herdr_mobile/data/models/work_record.dart';
+import 'package:herdr_mobile/data/repositories/attention_set.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
+import 'package:herdr_mobile/ui/features/agents/reply_chips.dart';
 import 'package:herdr_mobile/ui/features/work/work_views.dart';
+import 'package:herdr_mobile/ui/shell/home_shell.dart';
+import 'package:provider/provider.dart';
 
 import 'ui/ui_harness.dart';
 
@@ -285,6 +290,49 @@ void main() {
     await tester.tap(find.text('5/9'));
     await tester.pump();
     expect(find.byType(SheetScaffold), findsOneWidget);
+    await teardownUi(tester, h);
+  });
+
+  testWidgets('a blocked record needs you while its agent rests: the card asks its question, with Reply and no '
+      'answers to approve; a working agent in it stays working', (tester) async {
+    final h = await UiHarness.create([
+      (
+        profile: MachineProfile(id: 'a', label: 'rei', host: 'a.example', username: 'dev'),
+        snapshot: snapshotWith([
+          (id: 'w1:p1', ws: 'w1', agent: 'claude', status: 'idle'),
+          (id: 'w1:p2', ws: 'w1', agent: 'claude', status: 'working'),
+        ], cwd: (id) => id == 'w1:p1' ? '/home/dev/src/app.feat-x' : '/home/dev/src/app.feat-y'),
+      ),
+    ]);
+    h.transports['a']!.onHostCall = (svc, method, args) async => {
+      'records': [
+        for (final (slug, tree) in [('x', 'app.feat-x'), ('y', 'app.feat-y')])
+          {
+            ..._feedRecord('/home/dev/src/$tree'),
+            'slug': slug,
+            'status': 'blocked',
+            'next': 'Ship 7.2 now or after review?',
+          },
+      ],
+    };
+    h.fleet.work.refresh();
+    await pumpUi(tester, h);
+    final attention = tester.element(find.byType(HomeShell)).read<AttentionSet>();
+
+    final byPane = {for (final a in h.fleet.agents) a.pane.id: a};
+    expect(
+      byPane['w1:p1']!.pane.status,
+      AgentStatus.idle,
+      reason: 'herdr\'s status is kept: prompts are read only where it says blocked',
+    );
+    expect(byPane['w1:p1']!.status, AgentStatus.blocked);
+    expect(byPane['w1:p2']!.status, AgentStatus.working, reason: 'a working agent is busy, not waiting');
+    expect(attention.needsYou.map((i) => i.key), ['a/w1:p1']);
+    expect(attention.needsYouOn('a'), 1);
+
+    expect(find.text('Ship 7.2 now or after review?'), findsOneWidget);
+    expect(find.byType(ReplyChips), findsNothing);
+    expect(find.text('Reply…'), findsOneWidget);
     await teardownUi(tester, h);
   });
 }

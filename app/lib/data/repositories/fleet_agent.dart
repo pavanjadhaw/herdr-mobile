@@ -32,13 +32,30 @@ class FleetAgent {
   /// Stale when its machine is not currently online.
   bool get stale => !machine.isLive;
 
+  /// The status every surface shows (board, counts, triage, notifications,
+  /// machine rows): [Pane.status], but `blocked` while [waitsOnRecord].
+  AgentStatus get status => statusOf(pane, work);
+
+  /// [status] of a bare [pane] in the worktree of [work].
+  static AgentStatus statusOf(Pane pane, WorkRecord? work) => waitsOn(pane, work) ? AgentStatus.blocked : pane.status;
+
+  /// Waits on the person only because its work record says so: an agent ran
+  /// `work set status=blocked next='<question>'` and went idle (or finished).
+  /// The desktop's rule: a blocked record needs you unless its agent works.
+  /// Its screen holds no prompt, so nothing offers answers for it (prompts are
+  /// read only where [Pane.status] is blocked); the question is [WorkRecord.next].
+  bool get waitsOnRecord => waitsOn(pane, work);
+
+  static bool waitsOn(Pane pane, WorkRecord? work) =>
+      work?.status == 'blocked' && (pane.status == AgentStatus.idle || pane.status == AgentStatus.done);
+
   /// Blocked on the person, and reachable (an offline machine's last-known
   /// "needs you" cannot be answered): `AttentionSet`'s rule for a pane.
-  bool get needsYou => pane.status == AgentStatus.blocked && !stale;
+  bool get needsYou => status == AgentStatus.blocked && !stale;
 
   /// Finished and not yet reviewed on this phone. [pane] is what the app
   /// shows, where a reviewed agent is already idle.
-  bool get toReview => pane.status == AgentStatus.done;
+  bool get toReview => status == AgentStatus.done;
 
   /// Which agent program runs in the pane (`omp`, `claude`, ...): what the
   /// agent says about its session, else what herdr detected.

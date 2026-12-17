@@ -15,3 +15,7 @@ __pycache__/
 
 # Private writing the keyboard-prediction eval collects (tool/predict-eval)
 tool/predict-eval/corpus/
+# The global gitignore hides openspec/ and specs (it guards client repos); this repo commits its OpenSpec changes
+!openspec/
+!openspec/**/specs/
+!openspec/**/specs/**
