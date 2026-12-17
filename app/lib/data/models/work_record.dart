@@ -287,8 +287,13 @@ class WorkRecord {
   /// The hc pane id is the terminal's address, so it names the lead's pane.
   // shortcut: the desktop prefers the `work.role=lead` hc label, which the host
   // does not send the phone; `work handoff` moves both, so the record suffices.
+  // Records written before denkit stored the address hold hc's whole JSON
+  // there: anything that is not an address (`t69`) names no lead.
   String? get leadTerminal =>
-      laneParent == null && _json['lead'] is Map ? _text((_json['lead'] as Map)['terminal']) : null;
+      switch (laneParent == null && _json['lead'] is Map ? _text((_json['lead'] as Map)['terminal']) : null) {
+        final t? when RegExp(r'^[A-Za-z0-9._:/-]{1,64}$').hasMatch(t) => t,
+        _ => null,
+      };
 
   /// The OpenSpec changes the record is linked to.
   List<String> get openspec => [
@@ -325,9 +330,10 @@ class WorkRecord {
         if (c is Map && c['state'] == 'running') _text(c['description']) ?? _text(c['text']) ?? '',
   ];
 
-  /// Subagents running now.
+  /// Subagents running now: `state: running`, as the desktop's Running now
+  /// counts them (the feed carries only running ones since denkit's feed cut).
   int get subagents => switch (_json['activity']) {
-    {'subagents': final List s} => s.where((a) => a is Map && (a['state'] == null || a['state'] == 'running')).length,
+    {'subagents': final List s} => s.where((a) => a is Map && a['state'] == 'running').length,
     _ => 0,
   };
 

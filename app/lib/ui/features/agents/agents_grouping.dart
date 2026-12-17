@@ -625,6 +625,7 @@ class WorkGroup {
     this.handedOff = const [],
     this.hidden = const [],
     required this.names,
+    this.words = const {},
     required this.lanes,
     this.running,
     this.leadRow,
@@ -655,6 +656,11 @@ class WorkGroup {
   /// What each member's row says, by row key: a lane's phase, else its own
   /// record's title, else the pane's, without the words they all share.
   final Map<String, String> names;
+
+  /// The word a member's row shows in its time slot, by row key, as the
+  /// desktop's state slot: `lead`, or a lane's state (reviewing, fixing, ...).
+  /// Never in [names]: a long name cut with an ellipsis took the word with it.
+  final Map<String, String> words;
 
   /// Lanes no member runs: `waiting` for a session, or `merged`.
   final List<WorkLane> lanes;
@@ -720,12 +726,7 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
     String said(AgentRowData m) {
       final w = m.work!;
       if (w.laneParent == null || w.laneName.isEmpty) return w != base ? w.title : m.title;
-      // A lane's row says what the lane is doing (reviewing, fixing, ...),
-      // unless it needs the person: the section says that.
-      final st = w.laneState;
-      return m.status == AgentStatus.blocked || st.isEmpty || st == 'running'
-          ? phaseTitleOf(w.laneName)
-          : '${phaseTitleOf(w.laneName)} · $st';
+      return phaseTitleOf(w.laneName);
     }
 
     final says = [for (final m in shown) said(m)];
@@ -734,10 +735,13 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
     final leadRow = leadPane == null
         ? null
         : shown.where((m) => m.work!.laneParent == null && m.paneId == leadPane).firstOrNull;
-    // The lead's row says so, as a lane's says its state; needs you wins.
-    String named(int i, AgentRowData m) {
-      final n = withoutLead(says[i], cut);
-      return m == leadRow && m.status != AgentStatus.blocked ? '$n · lead' : n;
+    // The lead's row says `lead`, a lane's what the lane is doing (reviewing,
+    // fixing, ...), unless it needs the person: the section says that.
+    String? word(AgentRowData m) {
+      if (m.status == AgentStatus.blocked) return null;
+      if (m == leadRow) return 'lead';
+      final st = m.work!.laneParent == null || m.work!.laneName.isEmpty ? '' : m.work!.laneState;
+      return st.isEmpty || st == 'running' ? null : st;
     }
 
     final status = boardOrder.firstWhere((s) => members.any((m) => m.status == s));
@@ -749,7 +753,8 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
       lead: shown.firstWhere((m) => m.status == status),
       handedOff: handedOff,
       hidden: hidden,
-      names: {for (final (i, m) in shown.indexed) m.key: named(i, m)},
+      names: {for (final (i, m) in shown.indexed) m.key: withoutLead(says[i], cut)},
+      words: {for (final m in shown) m.key: ?word(m)},
       lanes: lanes,
       running: allLanes.isEmpty ? null : allLanes.where((l) => liveLaneStates.contains(l.state)).length,
       leadRow: leadRow?.key,
@@ -811,7 +816,15 @@ class AgentHeader extends AgentEntry {
 /// A row stays in the list while its section is folded so that it can
 /// animate away; it costs one empty box, not a built row.
 class AgentLine extends AgentEntry {
-  const AgentLine(this.agent, {required this.open, required this.last, this.front = false, this.name, this.group});
+  const AgentLine(
+    this.agent, {
+    required this.open,
+    required this.last,
+    this.front = false,
+    this.name,
+    this.word,
+    this.group,
+  });
 
   final AgentRowData agent;
   final bool open;
@@ -819,6 +832,9 @@ class AgentLine extends AgentEntry {
 
   /// In a [WorkGroup]: what its one-line row says ([WorkGroup.names]).
   final String? name;
+
+  /// In a [WorkGroup]: the word in its time slot ([WorkGroup.words]).
+  final String? word;
 
   /// The group [name] belongs to.
   final WorkGroup? group;
@@ -1085,6 +1101,7 @@ List<AgentEntry> _sectionLines(
         last: last,
         front: blocked && i == 0 && !row.stale,
         name: group?.names[row.key],
+        word: group?.words[row.key],
         group: group,
       ),
       SessionItem(:final session) => SessionLine(

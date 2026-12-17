@@ -822,7 +822,8 @@ void main() {
     String lineOf(AgentEntry e) => switch (e) {
       AgentHeader(:final status) => 'h:${status.name}',
       WorkGroupLine(:final group) => 'g:${group.base.slug}:${group.count}',
-      AgentLine(:final agent, :final name) => name == null ? agent.key : '${agent.key}=$name',
+      AgentLine(:final agent, :final name, :final word) =>
+        '${name == null ? agent.key : '${agent.key}=$name'}${word == null ? '' : ' [$word]'}',
       _ => '?',
     };
 
@@ -883,7 +884,7 @@ void main() {
       );
       final e = boardEntries(layout);
       final g = e.whereType<WorkGroupLine>().single.group;
-      expect(e.map(lineOf), ['h:working', 'g:base:2', 'rev=Unit: l1 · reviewing', 'b=pane b']);
+      expect(e.map(lineOf), ['h:working', 'g:base:2', 'rev=Unit: l1 [reviewing]', 'b=pane b']);
       expect(g.running, 1, reason: 'reviewing is at work, merged is not');
       expect([for (final l in g.lanes) '${l.id}:${l.state}'], ['2:merged', '3:waiting']);
     });
@@ -921,9 +922,9 @@ void main() {
         ),
       ).map(lineOf).toList();
       // Idle lead before a working lane: the lead leads its group.
-      expect(lines(AgentStatus.idle, AgentStatus.working), ['h:working', 'g:base:2', 'b=pane b · lead', 'w=Unit: l1']);
+      expect(lines(AgentStatus.idle, AgentStatus.working), ['h:working', 'g:base:2', 'b=pane b [lead]', 'w=Unit: l1']);
       // A lane waiting for the person goes first.
-      expect(lines(AgentStatus.idle, AgentStatus.blocked), ['h:blocked', 'g:base:2', 'w=Unit: l1', 'b=pane b · lead']);
+      expect(lines(AgentStatus.idle, AgentStatus.blocked), ['h:blocked', 'g:base:2', 'w=Unit: l1', 'b=pane b [lead]']);
       // The lead waiting: first, and the section says needs you, not the word.
       expect(lines(AgentStatus.blocked, AgentStatus.working), ['h:blocked', 'g:base:2', 'b=pane b', 'w=Unit: l1']);
     });

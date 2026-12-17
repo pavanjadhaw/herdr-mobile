@@ -213,6 +213,46 @@ void main() {
     expect(WorkRecord.tryParse({'title': 'no slug'}), isNull);
   });
 
+  test('a lead terminal is an address; hc JSON from older records names no lead', () {
+    expect(
+      _rec(
+        'x',
+        '/src',
+        extra: {
+          'lead': {'terminal': 't69', 'machine': 'ichi'},
+        },
+      ).leadTerminal,
+      't69',
+    );
+    expect(
+      _rec(
+        'x',
+        '/src',
+        extra: {
+          'lead': {'terminal': '{"address":"t69","state":"live"}'},
+        },
+      ).leadTerminal,
+      isNull,
+    );
+  });
+
+  test('only running subagents count, as the desktop\'s Running now', () {
+    final r = _rec(
+      'x',
+      '/src',
+      extra: {
+        'activity': {
+          'subagents': [
+            {'state': 'running', 'type': 'Explore'},
+            {'state': 'done', 'type': 'Explore'},
+            {'type': 'Explore'},
+          ],
+        },
+      },
+    );
+    expect(r.subagents, 1);
+  });
+
   group('the fleet', () {
     late UiHarness h;
 

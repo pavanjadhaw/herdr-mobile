@@ -484,6 +484,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                         agent: l.agent,
                         divider: !l.last,
                         name: l.name,
+                        word: l.word,
                         onClose: l.group == null
                             ? null
                             : rowClose(context, l.agent, l.group!, l.name!, picking: _selection.active),

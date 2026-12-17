@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/models/machine_profile.dart';
 import '../../../data/models/work_record.dart';
 import '../../../data/repositories/agent_screens.dart' show PaneAgent;
 import '../../../data/repositories/fleet_repository.dart';
@@ -446,7 +447,8 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
             children: [
               Expanded(
                 child: Text(
-                  '${isLead ? 'Lead' : 'Work'} · ${widget.machine.profile.label}',
+                  // As the desktop's `Lead · ichi · iki`: the machine, then its computer.
+                  '${isLead ? 'Lead' : 'Work'} · ${[widget.machine.profile.label, ?_otherComputer(widget.machine.profile)].join(' · ')}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Type.caption.copyWith(color: ds.textMuted),
@@ -1120,4 +1122,11 @@ class WorkFooter extends StatelessWidget {
       },
     );
   }
+}
+
+/// The computer [p] runs on when it is not the machine itself (`iki` for a
+/// WSL distro `ichi` on it), else null ([MachineProfile.computer]).
+String? _otherComputer(MachineProfile p) {
+  final c = p.computer;
+  return c == null || c == p.label.trim().toLowerCase() ? null : c;
 }
