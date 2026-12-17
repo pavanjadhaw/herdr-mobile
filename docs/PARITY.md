@@ -21,6 +21,8 @@ machine that runs it.
 | A lane's Work tab: `Lane · phase N of <base>` with a `Lead` link | Work sheet, `Lead` opens the lead's pane | S23: the link opened the lead, 2026-12-17 |
 | The change's phase list, each with its lane state or `after X`; a live lane whose session stopped says `session idle`/`session done`, a lane that waits on the person `needs you` | Work sheet phases (`laneSession`) | Tests `work_groups_test.dart`, "a lane at work"; S23 (1-6 merged, 7 running) |
 | Work tab progress `1 lane running · 6/7 phases done · tasks 19/21` | Work sheet Progress | Test "a lane's Work sheet" |
+| A terminal's record: its `work.record` label, else its folder's, else a live record it leads (ca755e7, 388a878) | `workRecordFor`; the host sends the labels as `work_record`/`work_role` on hc panes | Tests `work_records_test.dart`, host `work_labels_name_the_record_and_role_of_a_terminal` |
+| The `work.role=pr` session is the `Pull request` row (d089f4f) | Board row title (`agentRow`) | Test `agent_row_names_test.dart` |
 | `lead.terminal` older records hold hc's JSON: ignored | `WorkRecord.leadTerminal` takes only an address | Test `work_records_test.dart` |
 | A lead matches only terminals of `lead.machine` (`leadAddr`: on a machine, only when it is that one) | `WorkRecord.leadTerminal` honours the feed's `lead_here: false` (asked of `work feed`; only `work` knows this machine's hc name) | Test "a lead on another machine"; feed field pending, 2026-12-18 |
 | Running now: main commands and subagents with `state: running` (the feed carries only those, text cut to 200 chars) | Work sheet Progress: running commands, `N subagents` | Test "only running subagents count"; the live feed had nothing running at the check |
@@ -31,8 +33,8 @@ machine that runs it.
   desktop lists them under the group; the phone says them in the header
   (`N lanes queued after X`) and the Work sheet. Owner decision 2026-12-17: a
   lane row read as an agent.
-- **The lead comes from the record only.** The desktop prefers the hc label
-  `work.role=lead`; the host does not send the phone hc labels. `work handoff`
+- **The lead row comes from the record.** The desktop prefers the hc label
+  `work.role=lead`; the phone marks the row from `lead.terminal`. `work handoff`
   moves both, so they agree.
 - **Running now lists subagents as a count.** The desktop lists each running
   subagent and its running commands (six lines at most); the phone says

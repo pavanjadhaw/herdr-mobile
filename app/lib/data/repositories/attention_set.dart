@@ -221,7 +221,7 @@ class AttentionSet extends ChangeNotifier {
           machine: c,
           pane: p,
           workspace: c.snapshot.workspace(p.workspaceId),
-          work: _fleet.work.recordFor(c.profile.id, p.cwd),
+          work: _fleet.work.recordFor(c.profile.id, p.cwd, paneId: p.id, slug: p.workRecord),
         );
         if (a.status != AgentStatus.blocked && a.status != AgentStatus.done) continue;
         final item = PaneAttention(a);
@@ -252,7 +252,8 @@ class AttentionSet extends ChangeNotifier {
     }
     final records = <WaitingRecord>[];
     for (final (c, recs) in live) {
-      AgentStatus status(Pane p) => FleetAgent.statusOf(p, _fleet.work.recordFor(c.profile.id, p.cwd));
+      AgentStatus status(Pane p) =>
+          FleetAgent.statusOf(p, _fleet.work.recordFor(c.profile.id, p.cwd, paneId: p.id, slug: p.workRecord));
       for (final (r, q) in recordsWaitingAlone(recs, c.agentPanes, status)) {
         if (copy[r.slug]?.$1 == c.profile.id) records.add(WaitingRecord(c, r, q));
       }

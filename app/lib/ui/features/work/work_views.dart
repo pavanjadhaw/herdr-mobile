@@ -268,7 +268,8 @@ class WorkStatus extends StatelessWidget {
     return ListenableBuilder(
       listenable: work,
       builder: (context, _) {
-        final r = work.recordFor(machine.profile.id, cwd, paneId: paneId);
+        final slug = paneId == null ? null : machine.paneById(paneId!)?.workRecord;
+        final r = work.recordFor(machine.profile.id, cwd, paneId: paneId, slug: slug);
         return r == null ? const SizedBox.shrink() : _block(context, r);
       },
     );

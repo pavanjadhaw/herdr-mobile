@@ -32,6 +32,7 @@ void main() {
     PaneName? name,
     AgentStatus status = AgentStatus.idle,
     DateTime? lastActive,
+    String? workRole,
   }) => agentRow(
     FleetAgent(
       machine: h.fleet.connections.single,
@@ -45,6 +46,7 @@ void main() {
         label: label,
         agent: agent,
         status: status,
+        workRole: workRole,
       ),
       workspace: null,
       sessionName: name,
@@ -52,6 +54,11 @@ void main() {
     ),
     showMachine: false,
   );
+
+  test('the session work opened for a pull request is called that, as on the desktop', () {
+    expect(row(title: 'claude', workRole: 'pr').title, 'Pull request');
+    expect(row(title: 'claude', workRole: 'lead').title, 'claude');
+  });
 
   group('when an idle agent last did something', () {
     final at = DateTime.utc(2026, 1, 1, 9, 30);

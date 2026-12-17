@@ -111,7 +111,12 @@ class MachinePaneRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final agent = pane.agent;
     // The board's status, a blocked work record included.
-    final work = context.read<FleetRepository?>()?.work.recordFor(machine.profile.id, pane.cwd);
+    final work = context.read<FleetRepository?>()?.work.recordFor(
+      machine.profile.id,
+      pane.cwd,
+      paneId: pane.id,
+      slug: pane.workRecord,
+    );
     final status = FleetAgent.statusOf(pane, work);
     final name = agentLabelOf(pane);
     final title = pane.title.isNotEmpty ? pane.title : name;

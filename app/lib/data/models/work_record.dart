@@ -405,17 +405,33 @@ String normWorkPath(String? p) {
   return s;
 }
 
-/// The live record pane [paneId] leads, else the record of the worktree [cwd]
-/// is in: the longest worktree path that holds it, the more recently updated
-/// one on a tie. Null when none does.
-WorkRecord? workRecordFor(Iterable<WorkRecord> records, String? cwd, {String? paneId}) {
-  // A live record's lead is that record's wherever it runs: `work resume --run`
-  // typed outside the worktree still leads it (desktop 4eb035a). Before the folder.
-  if (paneId != null) {
+/// The record a pane belongs to, in the desktop's order (388a878): the one its
+/// terminal's `work.record` label ([slug]) names, else the record of the
+/// worktree [cwd] is in (the longest worktree path that holds it, the more
+/// recently updated one on a tie), else the live record pane [paneId] leads.
+/// Null when none does.
+WorkRecord? workRecordFor(Iterable<WorkRecord> records, String? cwd, {String? paneId, String? slug}) {
+  // The label holds wherever the session runs: `work resume --run` typed
+  // outside the worktree, a blocked record's session elsewhere (desktop ca755e7).
+  if (slug != null) {
     for (final r in records) {
-      if (r.status != 'done' && r.leadTerminal == paneId) return r;
+      if (r.slug == slug) return r;
     }
   }
+  return _byFolder(records, cwd) ?? _ledBy(records, paneId);
+}
+
+// After the folder: hc reuses terminal ids, and a stale lead.terminal could
+// pull an unrelated tab onto its record (desktop 388a878).
+WorkRecord? _ledBy(Iterable<WorkRecord> records, String? paneId) {
+  if (paneId == null) return null;
+  for (final r in records) {
+    if (r.status != 'done' && r.leadTerminal == paneId) return r;
+  }
+  return null;
+}
+
+WorkRecord? _byFolder(Iterable<WorkRecord> records, String? cwd) {
   final n = normWorkPath(cwd);
   if (n.isEmpty) return null;
   WorkRecord? best;
