@@ -183,6 +183,8 @@ void main() {
     expect(w({'ci': 'pass'}), 'Waiting for review');
     expect(w({'ci': 'pass', 'review': 'approved'}), 'Approved, ready to merge');
     expect(w({'ci': 'fail', 'review': 'approved'}), 'Approved, CI failed');
+    expect(w({'ci': 'pass', 'review': 'approved', 'conflict': true}), 'Approved, conflicts with its base');
+    expect(w({'ci': 'pass', 'review': 'approved', 'draft': true}), 'Approved, still a draft');
     expect(w({'ci': 'pass', 'review': 'changes_requested'}), 'Changes requested');
     expect(w({'ci': 'fail'}), 'CI failed');
     expect(w({'ci': 'pass', 'conflict': true}), 'Conflicts with its base');
