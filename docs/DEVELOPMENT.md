@@ -321,6 +321,12 @@ app). For a build you will not publish, pass
 keystore backed up: an update only installs over an earlier release if it is
 signed with the same key.
 
+On this fork CI signs releases with the dev machine's debug key (the
+`ANDROID_KEYSTORE_*` secrets), the owner's choice of 2026-12-18: it is the key
+of the phone's debug install, so the in-app update installs a release over it
+and keeps the saved machines. `release.yml` prints the cert and no longer
+refuses `Android Debug`.
+
 ### A branch build on the phone
 
 A feature is not done until it has run on the owner's phone. Install it as the

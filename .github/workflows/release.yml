@@ -138,13 +138,14 @@ jobs:
         working-directory: app
         run: flutter build apk --release --target-platform android-arm,android-arm64 --split-debug-info=build/symbols
 
-      - name: Verify signature is not the debug key
+      # No check that the cert is not "Android Debug": the owner signs with the
+      # dev machine's debug key on purpose, so a release APK installs over the
+      # phone's debug build without wiping its saved machines (2026-12-18).
+      - name: Print the signing cert
         if: steps.sign.outputs.enabled == 'true'
         run: |
           apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
-          "$apksigner" verify --print-certs app/build/app/outputs/flutter-apk/app-release.apk \
-            | tee /tmp/cert.txt
-          ! grep -qi "Android Debug" /tmp/cert.txt
+          "$apksigner" verify --print-certs app/build/app/outputs/flutter-apk/app-release.apk
 
       - name: Collect assets
         if: steps.sign.outputs.enabled == 'true'
