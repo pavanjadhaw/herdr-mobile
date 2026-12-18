@@ -74,6 +74,14 @@ void main() {
       expect(_labels(sheet.refuse), ['4. No']);
     });
 
+    test('a standing grant that is the only allow stays on the card, held', () {
+      final card = ReplyLayout.of(_captured('claude/trust-folder'));
+      expect(_labels(card.allow), ['Yes, I trust this folder']);
+      expect(card.allow.single.needsConfirm, isTrue);
+      expect(card.hidden, 0);
+      expect(_labels(card.refuse), ['No, exit']);
+    });
+
     test('codex: one allow, a more chip, the refusal', () {
       final card = ReplyLayout.of(_captured('codex/approval-command'));
       expect(_labels(card.allow), ['1. Yes, proceed']);

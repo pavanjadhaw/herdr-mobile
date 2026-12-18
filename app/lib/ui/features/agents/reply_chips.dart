@@ -23,6 +23,7 @@ import 'quick_reply_controller.dart';
 /// on the main path: it goes behind `N more…` into the reply sheet, where
 /// every option shows and it is still held. Why: a permission that outlives
 /// this answer is the one almost nobody should give from a glance.
+/// Unless it is the only way to allow: then it stays, held.
 @immutable
 class ReplyLayout {
   const ReplyLayout._(this.allow, this.hidden, this.refuse);
@@ -40,10 +41,13 @@ class ReplyLayout {
         if (!isNegativeReply(r)) r,
     ];
     if (!card) return ReplyLayout._(allow, 0, refuse);
-    final main = [
+    final oneShot = [
       for (final r in allow)
         if (r.risk != standingPermission) r,
     ];
+    // With no one-time allow (Claude's folder trust) the grant is the only way
+    // on: it stays on the card, held, instead of leaving only `No`.
+    final main = oneShot.isEmpty ? allow : oneShot;
     final standing = allow.length - main.length;
     if (standing == 0 && allow.length + refuse.length <= limit) return ReplyLayout._(allow, 0, refuse);
     // The "more" chip takes one place. Declining stays on the card (it is
