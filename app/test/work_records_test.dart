@@ -590,6 +590,45 @@ void main() {
     await teardownUi(tester, h);
   });
 
+  testWidgets('a merged or closed PR is said once, with no check age', (tester) async {
+    final h = await UiHarness.create([
+      (
+        profile: MachineProfile(id: 'a', label: 'ichi', host: 'a.example', username: 'dev'),
+        snapshot: snapshotWith([(id: 'w1:p1', ws: 'w1', agent: 'claude', status: 'idle')]),
+      ),
+    ]);
+    var state = 'closed';
+    h.transports['a']!.onHostCall = (svc, method, args) async => {
+      'records': [
+        {
+          'slug': 'app--x',
+          'title': 'Add x',
+          'status': 'review',
+          'worktree': '/w/x',
+          'pr': {
+            'number': 21,
+            'state': state,
+            'ci': 'pass',
+            'review': 'approved',
+            'checked_at': DateTime.now().toUtc().subtract(const Duration(hours: 1)).toIso8601String(),
+          },
+        },
+      ],
+    };
+    for (final s in ['closed', 'merged']) {
+      state = s;
+      h.fleet.work.refresh();
+      await pumpUi(tester, h);
+      unawaited(showWorkSheet(tester.element(find.byType(Scaffold).first), h.fleet.connection('a')!, 'app--x'));
+      await tester.pumpAndSettle();
+      expect(find.text('#21 $s', findRichText: true), findsOneWidget, reason: 'the state once, not "#21 $s · $s"');
+      expect(find.textContaining('checked'), findsNothing, reason: 'a final PR is never stale');
+      Navigator.of(tester.element(find.byType(SheetScaffold))).pop();
+      await tester.pumpAndSettle();
+    }
+    await teardownUi(tester, h);
+  });
+
   testWidgets('a blocked record needs you while its agent rests: the card asks its question, with Reply and no '
       'answers to approve; a working agent in it stays working', (tester) async {
     final h = await UiHarness.create([
