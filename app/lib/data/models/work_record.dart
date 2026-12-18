@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'herdr_models.dart' show AgentStatus, Pane;
+
 // A work record as the host's `work.feed` answers it (`work feed`, dotfiles
 // `docs/work.md` "Schema"): what a feature branch is for, its PR and CI, and
 // its OpenSpec phases and tasks. Parsed leniently: a field the feed leaves out
@@ -442,6 +444,28 @@ typedef WorkLane = ({String id, String name, String state, WorkRecord? record, L
 
 /// Lane states with a session at work (the desktop's `LIVE`).
 const liveLaneStates = {'running', 'reviewing', 'fixing', 'resolving'};
+
+/// What [l]'s session does, as the desktop reads it: `blocked` when its
+/// record is (`work set status=blocked`) and the session is not working,
+/// else the status of the agent pane in its worktree; null when no agent
+/// runs it on this machine.
+AgentStatus? laneSession(WorkLane l, Iterable<Pane> panes) {
+  final wt = l.record?.worktree;
+  final w = wt == null ? null : normWorkPath(wt);
+  final pane = w == null
+      ? null
+      : panes.where((p) {
+          final c = normWorkPath(p.cwd);
+          return p.agent != null && (c == w || c.startsWith('$w/'));
+        }).firstOrNull;
+  final s = pane?.status;
+  return l.record?.status == 'blocked' && s != AgentStatus.working ? AgentStatus.blocked : s;
+}
+
+/// Whether [l] is at work (the desktop's count of running lanes): its session
+/// here is working; a lane with no session here, by its state.
+bool laneAtWork(WorkLane l, AgentStatus? session) =>
+    session == null ? liveLaneStates.contains(l.state) : session == AgentStatus.working;
 
 /// The lanes base of any record on a lanes change: a lane's parent, the
 /// record itself when it runs lanes, or the base that owns its change (same

@@ -13,17 +13,19 @@ machine that runs it.
 | --- | --- | --- |
 | A work group: one header per change, its sessions under it | Board, `workGroups` (`agents_grouping.dart`) | Tests `agents_grouping_test.dart`; S23, live lanes run, 2026-12-17 |
 | The lead (`work.role=lead` label, else `record.lead.terminal`) sorts first in its group, after what needs you | Board, `BoardLayout.together` | Test "the work's lead"; S23: lead row first, 2026-12-17 |
-| `lead` in the lead row's state slot | Board row's time slot (`WorkGroup.words`, `StateTime.word`) | Test; S23: `lead` beside an untruncated name, 2026-12-17 |
+| The lead's row is named `Lead` (its tab title goes stale) and its state slot says its own state (`idle 40m`, working) | Board, `WorkGroup.names`; the time slot as any row | Test "the lead comes first, named Lead"; S23, 2026-12-18 |
 | A lane row's state (reviewing, fixing, resolving) in its state slot; `running` shows the time | Same slot, same rule | Test `rev=Unit: l1 [reviewing]` |
 | One row per lane while a reviewer replaces its session | `WorkGroup.hidden` | Test |
-| Header `phase 7/7 · tasks 18/21`, running lanes counted | `WorkGroupHeader`: `N running`, `phase 7/7 …  18/21` | S23 against the desktop row, 2026-12-17 |
+| Header `N running` counts lanes whose session here works (a lane with no session here, by its state); none running: `M/N merged`. Then `phase 7/7 · tasks 18/21` | `WorkGroupHeader` (`laneAtWork`, `WorkGroup.merged`) | Tests "a lane at work"; S23 against the desktop row, 2026-12-18 |
 | Work tab header `Lead · <machine> · <computer>` from the lead's terminal, else `Work · …` | Work sheet header (`work_views.dart`): `Lead · ichi · iki` | S23 from the lead's pane and from a lane's, 2026-12-17 |
 | A lane's Work tab: `Lane · phase N of <base>` with a `Lead` link | Work sheet, `Lead` opens the lead's pane | S23: the link opened the lead, 2026-12-17 |
-| The change's phase list, each with its lane state or `after X` | Work sheet phases | Tests `work_groups_test.dart`; S23 (1-6 merged, 7 running) |
+| The change's phase list, each with its lane state or `after X`; a live lane whose session stopped says `stopped`, a lane that waits on the person `needs you` | Work sheet phases (`laneSession`) | Tests `work_groups_test.dart`, "a lane at work"; S23 (1-6 merged, 7 running) |
+| Work tab progress `1 lane running · 6/7 phases done · tasks 19/21` | Work sheet Progress | Test "a lane's Work sheet" |
 | A terminal's record: its `work.record` label, else its folder's, else a live record it leads (ca755e7, 388a878) | `workRecordFor`; the host sends the labels as `work_record`/`work_role` on hc panes | Tests `work_records_test.dart`, host `work_labels_name_the_record_and_role_of_a_terminal` |
 | The `work.role=pr` session is the `Pull request` row (d089f4f) | Board row title (`agentRow`) | Test `agent_row_names_test.dart` |
 | `lead.terminal` older records hold hc's JSON: ignored | `WorkRecord.leadTerminal` takes only an address | Test `work_records_test.dart` |
 | Running now: main commands and subagents with `state: running` (the feed carries only those, text cut to 200 chars) | Work sheet Progress: running commands, `N subagents` | Test "only running subagents count"; the live feed had nothing running at the check |
+| A blocked record (`work set status=blocked next=…`) needs you unless its session works: Needs you, the waiting count, the card shows `next`; Work tab says `needs you` | `FleetAgent.status` (#24): board, status line, triage, machine rows, notification `needs you · <next>`; no answer chips (prompts read only where herdr says blocked) | Test "a blocked record needs you"; S23 scratch record in and out of Needs you, 2026-12-18 |
 
 ## Known differences, on purpose
 

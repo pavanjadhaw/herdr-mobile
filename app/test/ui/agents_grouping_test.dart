@@ -917,7 +917,7 @@ void main() {
       expect(lines(AgentStatus.working), contains('impl=Unit: l1'));
     });
 
-    test('the lead comes first and says lead; needs you still wins; a lane is never the lead', () {
+    test('the lead comes first, named Lead; needs you still wins; a lane is never the lead', () {
       // The record names the lead by its terminal, which is the hc pane id.
       final led = rec(
         'base',
@@ -950,11 +950,11 @@ void main() {
         ),
       ).map(lineOf).toList();
       // Idle lead before a working lane: the lead leads its group.
-      expect(lines(AgentStatus.idle, AgentStatus.working), ['h:working', 'g:base:2', 'b=pane b [lead]', 'w=Unit: l1']);
+      expect(lines(AgentStatus.idle, AgentStatus.working), ['h:working', 'g:base:2', 'b=Lead', 'w=Unit: l1']);
       // A lane waiting for the person goes first.
-      expect(lines(AgentStatus.idle, AgentStatus.blocked), ['h:blocked', 'g:base:2', 'w=Unit: l1', 'b=pane b [lead]']);
-      // The lead waiting: first, and the section says needs you, not the word.
-      expect(lines(AgentStatus.blocked, AgentStatus.working), ['h:blocked', 'g:base:2', 'b=pane b', 'w=Unit: l1']);
+      expect(lines(AgentStatus.idle, AgentStatus.blocked), ['h:blocked', 'g:base:2', 'w=Unit: l1', 'b=Lead']);
+      // The lead waiting: first, and the section says needs you.
+      expect(lines(AgentStatus.blocked, AgentStatus.working), ['h:blocked', 'g:base:2', 'b=Lead', 'w=Unit: l1']);
     });
 
     test('the header opens the loudest session', () {

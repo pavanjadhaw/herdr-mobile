@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/host/host_link.dart';
+import 'package:herdr_mobile/data/models/herdr_models.dart' as h;
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/models/work_record.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
@@ -38,6 +39,46 @@ Map<String, Object?> _feedRecord(String worktree) => {
 };
 
 void main() {
+  group('a lane at work, as the desktop counts it', () {
+    h.Pane pane(String cwd, h.AgentStatus status) => h.Pane(
+      id: 'w:p',
+      workspaceId: 'w',
+      tabId: 't',
+      focused: false,
+      cwd: cwd,
+      title: '',
+      agent: 'claude',
+      status: status,
+    );
+    WorkLane lane(String state, {String status = 'active'}) => (
+      id: '2',
+      name: 'Ui',
+      state: state,
+      record: _rec('lane', '/w/lane', extra: {'status': status}),
+      waits: const [],
+    );
+
+    test('a live lane counts while its session works, not once it stopped', () {
+      final l = lane('reviewing');
+      expect(laneSession(l, [pane('/w/lane/app', h.AgentStatus.idle)]), h.AgentStatus.idle);
+      expect(laneAtWork(l, h.AgentStatus.idle), isFalse);
+      expect(laneAtWork(l, h.AgentStatus.working), isTrue);
+    });
+
+    test('a lane with no session here counts by its state', () {
+      expect(laneSession(lane('running'), [pane('/elsewhere', h.AgentStatus.working)]), isNull);
+      expect(laneAtWork(lane('running'), null), isTrue);
+      expect(laneAtWork(lane('merged'), null), isFalse);
+    });
+
+    test('a blocked lane record waits on the person unless its session works', () {
+      final l = lane('running', status: 'blocked');
+      expect(laneSession(l, [pane('/w/lane', h.AgentStatus.idle)]), h.AgentStatus.blocked);
+      expect(laneSession(l, const []), h.AgentStatus.blocked);
+      expect(laneSession(l, [pane('/w/lane', h.AgentStatus.working)]), h.AgentStatus.working);
+    });
+  });
+
   testWidgets('short plans stay grouped even across empty phases', (tester) async {
     for (final sizes in [
       [1],
@@ -426,7 +467,7 @@ void main() {
     expect(find.text('reviewing'), findsOneWidget);
     expect(find.text('after Ui, Api'), findsOneWidget);
     expect(find.text('Phases · add-x'), findsOneWidget);
-    expect(find.text('2 running · tasks 1/4'), findsOneWidget);
+    expect(find.text('2 lanes running · 1/4 phases done · tasks 1/4'), findsOneWidget);
     // Its own lane is open: its task shows, the others' do not.
     expect(find.textContaining('Task of Ui'), findsOneWidget);
     expect(find.textContaining('Task of Api'), findsNothing);
