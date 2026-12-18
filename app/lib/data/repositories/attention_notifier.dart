@@ -357,7 +357,7 @@ class AttentionNotifier {
       final pane = a.pane;
       final machine = a.machine.profile;
       final key = '${machine.id}/${pane.id}';
-      if (pane.status == AgentStatus.blocked) {
+      if (a.status == AgentStatus.blocked) {
         items.add(
           _Item(
             key,
@@ -365,7 +365,10 @@ class AttentionNotifier {
             reachable: !a.stale,
             id: () => notificationIdFor(key),
             title: () => _title(a.betterTitle ?? pane.title, _folder(a.machine.places, pane.cwd), agentLabelOf(pane)),
-            body: () => 'needs you · ${whereLine(agent: agentLabelOf(pane), machine: machine.label)}',
+            // A record's wait has no prompt to answer: its question is the body.
+            body: () => a.waitsOnRecord && a.work!.next.isNotEmpty
+                ? 'needs you · ${a.work!.next}'
+                : 'needs you · ${whereLine(agent: agentLabelOf(pane), machine: machine.label)}',
             link: () => agentLinkFor(machine.id, pane.id),
             pane: (machineId: machine.id, paneId: pane.id),
           ),

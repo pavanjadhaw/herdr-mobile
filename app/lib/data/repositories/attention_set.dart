@@ -154,12 +154,17 @@ class AttentionSet extends ChangeNotifier {
     final reviewOff = <AttentionItem>[];
     for (final c in _fleet.connections) {
       for (final p in c.agentPanes) {
-        if (p.status != AgentStatus.blocked && p.status != AgentStatus.done) continue;
-        final a = FleetAgent(machine: c, pane: p, workspace: c.snapshot.workspace(p.workspaceId));
+        final a = FleetAgent(
+          machine: c,
+          pane: p,
+          workspace: c.snapshot.workspace(p.workspaceId),
+          work: _fleet.work.recordFor(c.profile.id, p.cwd),
+        );
+        if (a.status != AgentStatus.blocked && a.status != AgentStatus.done) continue;
         final item = PaneAttention(a);
         if (a.needsYou) {
           needs.add(item);
-        } else if (p.status == AgentStatus.blocked) {
+        } else if (a.status == AgentStatus.blocked) {
           needsOff.add(item);
         } else if (a.toReview) {
           (a.stale ? reviewOff : review).add(item);
