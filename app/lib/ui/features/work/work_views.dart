@@ -765,6 +765,8 @@ class _PhaseRow extends StatelessWidget {
         : complete
         ? ds.done
         : ds.textMuted;
+    // The agent the lane runs on (desktop fc78d7c), after the phase's name.
+    final who = l?.record?.laneAgent;
     return Semantics(
       button: true,
       expanded: open,
@@ -791,7 +793,7 @@ class _PhaseRow extends StatelessWidget {
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
-                  phase.name,
+                  who == null ? phase.name : '${phase.name} · $who',
                   style: (current ? Type.secondaryStrong : Type.secondary).copyWith(
                     color: complete || current || liveLaneStates.contains(l?.state) ? ds.text : ds.textSecondary,
                   ),

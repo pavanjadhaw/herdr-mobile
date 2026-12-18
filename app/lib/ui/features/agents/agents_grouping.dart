@@ -759,7 +759,8 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
     String said(AgentRowData m) {
       final w = m.work!;
       if (w.laneParent == null || w.laneName.isEmpty) return w != base ? w.title : m.title;
-      return phaseTitleOf(w.laneName);
+      final who = w.laneAgent;
+      return who == null ? phaseTitleOf(w.laneName) : '${phaseTitleOf(w.laneName)} · $who';
     }
 
     final leadPane = base.leadTerminal;
