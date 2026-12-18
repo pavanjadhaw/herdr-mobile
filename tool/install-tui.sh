@@ -2,7 +2,7 @@
 # Installs herdr-tui, the desktop client for herdr-mobile sessions, from a GitHub release.
 # No Rust, no checkout: the binary carries the keeper it needs.
 #
-#   curl -fsSL https://github.com/tuan3w/herdr-mobile/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/pavanjadhaw/herdr-mobile/releases/latest/download/install.sh | sh
 #   VERSION=v0.1.30 sh install.sh        # a specific release
 #   BIN_DIR=/usr/local/bin sh install.sh # another folder (default ~/.local/bin)
 #
@@ -11,7 +11,7 @@
 # HERDR_TUI_BASE_URL overrides where files come from (a mirror, or a folder for tests).
 set -eu
 
-repo="tuan3w/herdr-mobile"
+repo="pavanjadhaw/herdr-mobile"
 bin_dir="${BIN_DIR:-$HOME/.local/bin}"
 if [ -n "${HERDR_TUI_BASE_URL:-}" ]; then
   base="$HERDR_TUI_BASE_URL"

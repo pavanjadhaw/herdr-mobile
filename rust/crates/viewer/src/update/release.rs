@@ -4,8 +4,8 @@
 
 /// Where releases are downloaded from: the latest one, unless `HERDR_TUI_BASE_URL` names a mirror
 /// (or a folder, as `file:///path`, which is what the tests use).
-const LATEST: &str = "https://github.com/tuan3w/herdr-mobile/releases/latest/download";
-const RELEASES: &str = "https://github.com/tuan3w/herdr-mobile/releases/download";
+const LATEST: &str = "https://github.com/pavanjadhaw/herdr-mobile/releases/latest/download";
+const RELEASES: &str = "https://github.com/pavanjadhaw/herdr-mobile/releases/download";
 
 /// The checksums file every release carries (`sha256sum herdr-tui-*`). Every `herdr-tui` already
 /// out there fetches it by this name, so renaming it strands them (docs/TUI.md, "Updating").
