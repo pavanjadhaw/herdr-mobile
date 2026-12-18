@@ -12,6 +12,7 @@ import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/work_records.dart';
 import '../../core/kit.dart';
 import '../../../data/models/herdr_models.dart' show AgentStatus;
+import '../../../data/words/elapsed.dart';
 import '../../../data/words/plural.dart';
 import '../../support/open_link.dart';
 import '../agents/agent_navigation.dart';
@@ -928,6 +929,11 @@ class WorkScreen extends StatelessWidget {
               if (fleet.work.of(c.profile.id) case final read?) (c, read),
           ];
           final all = [for (final (_, read) in machines) ...read.records.where((r) => r.laneParent == null)];
+          // A machine never read and not reachable: its work is missing, not absent (desktop Board header).
+          final unread = [
+            for (final c in fleet.connections)
+              if (!c.isLive && fleet.work.of(c.profile.id) == null) c.profile.label,
+          ];
           final active = all.where((r) => r.status == 'active' || r.status == 'blocked').length;
           final review = all.where((r) => r.status == 'review').length;
           // Ready PRs lead the page across machines (the board's `PRs ready` lands here), once each, and
@@ -950,6 +956,8 @@ class WorkScreen extends StatelessWidget {
                     if (active > 0) '$active active',
                     if (review > 0) '$review review',
                     if (active + review == 0) countOf(all.length, 'record'),
+                    if (unread.isNotEmpty)
+                      '${unread.length == 1 ? unread.single : '${unread.length} machines'} unreachable, not shown',
                   ].join(' · '),
                   style: Type.secondary.copyWith(color: ds.textSecondary),
                 ),
@@ -1052,7 +1060,12 @@ class _WorkRow extends StatelessWidget {
               const SizedBox(width: Gap.sm),
               // The state is a fact, in Martian like every fact in the ledger; what is moving is bright.
               Text(
-                r.statusWord,
+                // A finished row says the day, as the desktop's Done cards: `merged today`, `done Mon`.
+                switch ((r.status, r.doneAt)) {
+                  ('done', final at?) =>
+                    '${pr?.state == 'merged' ? 'merged' : 'done'} ${formatDay(at, DateTime.now())}',
+                  _ => r.statusWord,
+                },
                 style: Mono.fact.copyWith(
                   color: switch (r.status) {
                     'blocked' => ds.blockedText,

@@ -61,6 +61,21 @@ String formatAgo(DateTime time, DateTime now) {
   return _date(t, current);
 }
 
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// The day [time] fell on, for a fact like `merged today`: `today` (also a
+/// later day, a skewed clock), `yesterday`, a weekday up to six days back,
+/// then the date (`11 Dec`), as the desktop Board's Done cards (1e53c9f).
+String formatDay(DateTime time, DateTime now) {
+  final t = time.toLocal();
+  final current = now.toLocal();
+  final days = _daysBefore(t, current);
+  if (days <= 0) return 'today';
+  if (days == 1) return 'yesterday';
+  if (days < 7) return _weekdays[t.weekday - 1];
+  return _date(t, current);
+}
+
 /// The moment itself: `Today 14:02`, `Yesterday 14:02`, `3 Oct, 14:02`,
 /// `3 Oct 2025, 14:02`. With [sentence], the words that follow a verb:
 /// `today at 14:02`, `yesterday at 14:02`, `on 3 Oct at 14:02`.
