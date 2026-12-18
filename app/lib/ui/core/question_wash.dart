@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'press.dart';
@@ -43,6 +44,7 @@ class QuestionWash extends StatelessWidget {
     this.questionIsHeader = false,
     this.footer,
     this.onReadAll,
+    this.onLink,
   });
 
   final String question;
@@ -62,6 +64,9 @@ class QuestionWash extends StatelessWidget {
   /// only when it is set and the text is cut.
   final VoidCallback? onReadAll;
 
+  /// Opens a link tapped in the question (full only); null leaves links as text.
+  final ValueChanged<String>? onLink;
+
   static const _lines = 2;
 
   /// A compact subject shows one line more than the question: it is what is
@@ -80,12 +85,17 @@ class QuestionWash extends StatelessWidget {
 
     Widget text(BoxConstraints? box) {
       final cut = box != null && cuts(question, subject, box.maxWidth, scaler, direction);
-      Widget q = Text(
-        question,
-        maxLines: compact ? _lines : null,
-        overflow: compact ? TextOverflow.ellipsis : null,
-        style: questionStyle,
-      );
+      // In full, a link in the question opens on a tap; compact stays one tap
+      // target (the card or dock opens the whole question).
+      final onLink = this.onLink;
+      Widget q = compact || onLink == null
+          ? Text(
+              question,
+              maxLines: compact ? _lines : null,
+              overflow: compact ? TextOverflow.ellipsis : null,
+              style: questionStyle,
+            )
+          : _LinkedText(question, style: questionStyle, linkColor: ds.accent, onLink: onLink);
       if (questionIsHeader) q = Semantics(header: true, child: q);
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -169,5 +179,65 @@ class QuestionWash extends StatelessWidget {
     final cut = painter.didExceedMaxLines;
     painter.dispose();
     return cut;
+  }
+}
+
+/// [text] with its `http(s)` links underlined and opened on a tap.
+class _LinkedText extends StatefulWidget {
+  const _LinkedText(this.text, {required this.style, required this.linkColor, required this.onLink});
+
+  final String text;
+  final TextStyle style;
+  final Color linkColor;
+  final ValueChanged<String> onLink;
+
+  @override
+  State<_LinkedText> createState() => _LinkedTextState();
+}
+
+class _LinkedTextState extends State<_LinkedText> {
+  static final _url = RegExp(r'https?://[^\s<>"`]+');
+
+  /// Closing punctuation after a link belongs to the sentence, not the address.
+  static final _trailing = RegExp(r"[.,;:!?)\]']+$");
+
+  final _taps = <TapGestureRecognizer>[];
+
+  void _clear() {
+    for (final t in _taps) {
+      t.dispose();
+    }
+    _taps.clear();
+  }
+
+  @override
+  void dispose() {
+    _clear();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _clear();
+    final text = widget.text;
+    final spans = <InlineSpan>[];
+    var at = 0;
+    for (final m in _url.allMatches(text)) {
+      final url = m[0]!.replaceFirst(_trailing, '');
+      final tap = TapGestureRecognizer()..onTap = () => widget.onLink(url);
+      _taps.add(tap);
+      spans
+        ..add(TextSpan(text: text.substring(at, m.start)))
+        ..add(
+          TextSpan(
+            text: url,
+            style: widget.style.copyWith(color: widget.linkColor, decoration: TextDecoration.underline),
+            recognizer: tap,
+          ),
+        );
+      at = m.start + url.length;
+    }
+    spans.add(TextSpan(text: text.substring(at)));
+    return Text.rich(TextSpan(children: spans), style: widget.style);
   }
 }
