@@ -45,7 +45,7 @@ missing instead of pretending:
 There are no agent sessions, no file uploads (so nothing can be attached to a
 message), no `Ports` list, and `Made` shows `Status unknown` for servers, because
 all of those need the helper. To put it there by hand, run on the machine
-`curl -fsSL https://github.com/tuan3w/herdr-mobile/releases/latest/download/install-host.sh | VERSION=v<app version> sh`.
+`curl -fsSL https://github.com/pavanjadhaw/herdr-mobile/releases/latest/download/install-host.sh | VERSION=v<app version> sh`.
 A machine with no internet at all can take the release's
 `herdr-host-<os>-<arch>`, `herdr-host-SHA256SUMS` and `install-host.sh` by
 other means and run
@@ -66,7 +66,7 @@ subsystem, which most sshd setups have enabled.
 ## 2. Install
 
 1. On the phone, open the
-   [Releases page](https://github.com/tuan3w/herdr-mobile/releases) and download
+   [Releases page](https://github.com/pavanjadhaw/herdr-mobile/releases) and download
    `herdr-mobile-<version>.apk`. One APK covers every supported phone.
 2. Optional but recommended: check the download. Each release has a
    `SHA256SUMS` file. On a computer, put both files in one folder and run:
@@ -871,6 +871,6 @@ notice names it; close the page to let it go).
 
 **Can I undo an answer?** No. Reviews can be undone, answers can't.
 
-**Where is the source?** <https://github.com/tuan3w/herdr-mobile>. For
+**Where is the source?** <https://github.com/pavanjadhaw/herdr-mobile>. For
 technical detail see [AGENT_SESSIONS.md](AGENT_SESSIONS.md),
 [ALERTS.md](ALERTS.md) and [DESIGN.md](DESIGN.md).

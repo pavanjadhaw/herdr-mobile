@@ -27,7 +27,7 @@ tool/tui-install.sh --check    # fmt, clippy and tests first
 Each release carries `herdr-tui` for Linux and macOS (x86_64 and arm64) with a `herdr-tui-SHA256SUMS`:
 
 ```sh
-curl -fsSL https://github.com/tuan3w/herdr-mobile/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/pavanjadhaw/herdr-mobile/releases/latest/download/install.sh | sh
 ```
 
 The script checks the download against the checksums before it installs to `~/.local/bin`

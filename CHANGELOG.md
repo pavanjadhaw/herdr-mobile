@@ -6,6 +6,10 @@ release.
 
 ## [Unreleased]
 
+- Updates, and the helper the app installs on each machine, come from
+  pavanjadhaw/herdr-mobile's releases, the line this app is built from.
+  Before, 0.1.83 looked for its helper upstream, found none, and no machine
+  connected.
 - In the reply sheet, the Enter key under the field sends what you typed,
   as Enter does in the terminal; before, it pressed a bare Enter and left
   your text unsent. With nothing typed it still presses Enter.

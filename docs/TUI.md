@@ -245,7 +245,7 @@ in the field keeps doing so for as long as it runs. Every release therefore keep
 
 - the files `herdr-tui-linux-x86_64`, `herdr-tui-linux-aarch64`, `herdr-tui-macos-arm64` and
   `herdr-tui-macos-x86_64`, and `herdr-tui-SHA256SUMS` listing them (`<hex>  <name>`);
-- the URL layout `github.com/tuan3w/herdr-mobile/releases/{latest/download,download/vX.Y.Z}/<file>`;
+- the URL layout `github.com/pavanjadhaw/herdr-mobile/releases/{latest/download,download/vX.Y.Z}/<file>`;
 - `herdr-tui --version` printing `herdr-tui X.Y.Z`, with no session and no arguments needed.
 
 Three places name the files: `update/release.rs` (the client), `tool/install-tui.sh` and the

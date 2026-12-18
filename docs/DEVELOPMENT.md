@@ -373,7 +373,7 @@ this shape (the release workflow produces it; so must a by-hand upload):
   who reads it before tapping Download. A first line
   `[![label](…/X.Y.Z-whats-new.jpg)](…/X.Y.Z-whats-new.mp4)` becomes the sheet's
   poster and play button (`ReleaseClip`; both files of that release only);
-- every URL must start with `https://github.com/tuan3w/herdr-mobile/releases/download/`;
+- every URL must start with `https://github.com/pavanjadhaw/herdr-mobile/releases/download/`;
   anything else is ignored.
 
 The APK is downloaded to `cache/updates/` (resumable `.part`, renamed only after
