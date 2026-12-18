@@ -6,7 +6,60 @@ release.
 
 ## [Unreleased]
 
-- Machines offers to add the machines your desktop herdr-core already knows: `Add 5 machines from ubuntu`. A sheet lists each one with its address, all ticked, and they sign in with that machine's key. The ones you untick, or `Skip these`, stay at the end of the list, unticked, under `N more machines on <machine>`; a machine with a name you already have, or at a home network address (192.168.x, 10.x), is offered unticked. On Windows, add a WSL distro first: the app reads the Windows list from there.
+## [0.1.83] - 2026-12-18
+
+### Your work, as the desktop shows it
+
+Each agent's row now says what work it is on: the work's title, its phase
+and tasks, its pull request and whether that waits on you. Sessions of one
+piece of work sit together under one header, the lead first and named
+`Lead`, so a run of lanes reads as one row instead of many.
+
+> [!TIP]
+> Try it: on the board, tap the count of PRs ready in the status line at
+> the top, then `Open PR` on a row under `Ready for you`.
+
+- Work that asks you something waits in `needs you` with its question,
+  even when no agent is at the prompt; Reply answers it.
+- A work header counts what is running (`2 running`), else what merged
+  (`6/7 merged`); a lane whose session stopped says `stopped`.
+- A row in review says what its PR waits on: draft, CI failed, conflicts
+  with its base, approved, or waiting for review.
+- Tap a row's work line for the Work sheet: every phase of the change with
+  its lane, the tasks, and what is running now.
+- Finished work says when: `merged today`, `done yesterday`, then the
+  weekday or the date. Swipe a done session to close it.
+- A machine whose work was read a while ago says `as of 12m ago`; one never
+  read and not connected is listed under `unreachable, not shown`.
+
+### Add the machines your desktop knows
+
+Machines offers the machines your desktop herdr-core already knows: `Add 5
+machines from ubuntu`. A sheet lists each one with its address, all ticked,
+and they sign in with that machine's key.
+
+- The ones you untick, or `Skip these`, stay at the end of the list,
+  unticked; a machine with a name you already have, or at a home network
+  address (192.168.x, 10.x), is offered unticked.
+- On Windows, add a WSL distro first: the app reads the Windows list from
+  there.
+- An unreachable machine says when it was last seen (`seen 3h ago`); with
+  several down, `Retry all` tries them together.
+
+### A quieter, darker board
+
+The app is dark only now, in a graphite palette with a new typeface, and
+the board says each agent's state in words.
+
+- Status is said in words (`working`, `idle 40m`), the time sits on the
+  right of each row, and an idle agent draws no ring.
+
+**Fixed**
+
+- Text from work that used code formatting no longer shows its backticks.
+- Two repositories with a change of the same name no longer share one group.
+- A machine's address with shell characters in it is refused instead of
+  being used.
 
 ## [0.1.82] - 2026-12-14
 
