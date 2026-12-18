@@ -9,6 +9,7 @@ import '../../../data/repositories/fleet_repository.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/machine_repository.dart';
 import '../../../data/words/plural.dart';
+import '../../../data/words/elapsed.dart';
 import '../agents/agents_grouping.dart' show worstLinkState;
 import 'approval_button.dart';
 import 'start_mux_button.dart';
@@ -412,7 +413,16 @@ class _Subtitle extends StatelessWidget {
     final p = machine.profile;
     final state = machine.state;
     final agents = machine.agentPanes.length;
-    final count = state == LinkState.online ? (agents == 0 ? 'No agents' : countOf(agents, 'agent')) : null;
+    // Online: what it runs. Not reachable: since when, so a machine down for
+    // a minute reads differently from one down all night.
+    final seen = machine.seenAgo();
+    final count = switch (state) {
+      LinkState.online => agents == 0 ? 'No agents' : countOf(agents, 'agent'),
+      LinkState.reconnecting ||
+      LinkState.offline ||
+      LinkState.attention when seen != null => 'seen ${Elapsed.compact(seen, seconds: false)} ago',
+      _ => null,
+    };
     final word = this.word;
     final wordStyle = word == null ? null : Mono.fact.copyWith(color: word.$2);
     final address = '${p.username}@${p.host}${p.port == 22 ? '' : ':${p.port}'}';
