@@ -1151,6 +1151,7 @@ void main() {
       status: status,
       title: pane,
       subtitle: '',
+      subtitleKeep: '',
       meta: '',
       stale: false,
       since: since,

@@ -674,6 +674,7 @@ class AgentCompactRow extends StatelessWidget {
               // Flush at the gutter: the section says the state, the mono time says how long.
               title: name ?? agent.title,
               subtitle: name != null ? null : agent.subtitle,
+              subtitleKeep: agent.subtitleKeep,
               subtitle2: name != null ? null : (recordQuestion(agent) ?? agent.meta),
               below: name != null || agent.work == null
                   ? null

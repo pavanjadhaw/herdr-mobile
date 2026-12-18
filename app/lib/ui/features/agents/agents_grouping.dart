@@ -83,9 +83,14 @@ typedef AgentRowData = ({
   String title,
 
   // Second line: which feature it is, `repo · branch · agent`, then the
-  // machine when there are several ([agentWhere]). Last items are the first
-  // to be cut off.
+  // machine when there are several ([agentWhere]). The place is cut before
+  // [subtitleKeep].
   String subtitle,
+
+  // The end of [subtitle] kept whole when the line is cut: the agent and its
+  // model (`claude · opus 5.5`), as the desktop's own slot for them (f42efc1).
+  // Empty when [subtitle] does not end with them.
+  String subtitleKeep,
 
   // The agent's and its workspace's own report (state label, pane tokens,
   // workspace tokens), empty when there is none ([metaLine]).
@@ -221,13 +226,8 @@ AgentRowData agentRow(FleetAgent a, {required bool showMachine}) {
   if (pane.status == AgentStatus.idle && active != null && (since == null || !since.exact)) {
     since = StatusTime.exact(active);
   }
-  final subtitle = agentWhere(
-    a.machine,
-    pane.cwd,
-    agent: agentModelWords(a.agentKind ?? kind, a.model),
-    title: title,
-    showMachine: showMachine,
-  );
+  final words = agentModelWords(a.agentKind ?? kind, a.model);
+  final subtitle = agentWhere(a.machine, pane.cwd, agent: words, title: title, showMachine: showMachine);
   return (
     key: '${a.machine.profile.id}/${pane.id}',
     machine: a.machine,
@@ -237,6 +237,7 @@ AgentRowData agentRow(FleetAgent a, {required bool showMachine}) {
     // for a record's pull request is that (desktop d089f4f).
     title: pane.workRole == 'pr' ? 'Pull request' : title,
     subtitle: subtitle,
+    subtitleKeep: subtitle.endsWith(words) ? words : '',
     meta: metaLine(a, title: title, subtitle: subtitle),
     stale: a.stale,
     since: since,
