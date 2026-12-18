@@ -323,6 +323,17 @@ class WorkRecord {
   String? get laneChange => _json['lane'] is Map ? _text((_json['lane'] as Map)['change']) : null;
   String get laneName => _json['lane'] is Map ? _text((_json['lane'] as Map)['name']) ?? '' : '';
 
+  /// The agent a lane runs on, as the phone names it (`Claude`, `Cursor`,
+  /// `Codex`): its session's, else the one its phase asks for; null once it
+  /// merged. `work lanes` spreads lanes over agents (desktop fc78d7c).
+  String? get laneAgent {
+    if (_json['lane'] case final Map l when laneState != 'merged') {
+      final a = _text(l['agent']) ?? _text(l['want']);
+      return a == null ? null : (const {'claude': 'Claude', 'cursor': 'Cursor', 'codex': 'Codex'}[a] ?? a);
+    }
+    return null;
+  }
+
   /// The lead's terminal on the record's machine (`lead: {terminal}`, `t39`):
   /// the session the person talks to about the work. A lane is never a lead.
   /// The hc pane id is the terminal's address, so it names the lead's pane.

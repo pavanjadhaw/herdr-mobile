@@ -942,6 +942,39 @@ void main() {
       expect([for (final l in g.lanes) '${l.id}:${l.state}'], ['2:merged', '3:waiting']);
     });
 
+    test('a lane row names its agent, or the one its phase asks for, until it merges', () {
+      String line(Map<String, Object?> lane) {
+        final l = rec(
+          'l1',
+          extra: {
+            'lane': {
+              'parent': 'base',
+              'change': 'export',
+              'phases': ['1'],
+              'name': '1. Unit: l1',
+              ...lane,
+            },
+          },
+        );
+        return boardEntries(
+          boardLayout(
+            [row('impl', AgentStatus.working, work: l), row('b', AgentStatus.idle, work: base)],
+            const [],
+            attention,
+            now: noon,
+            records: {
+              m.profile.id: [base, l],
+            },
+          ),
+        ).map(lineOf).firstWhere((x) => x.startsWith('impl='));
+      }
+
+      expect(line({'state': 'running', 'agent': 'codex', 'want': 'cursor'}), 'impl=Unit: l1 · Codex');
+      expect(line({'state': 'running', 'want': 'cursor'}), 'impl=Unit: l1 · Cursor');
+      expect(line({'state': 'running'}), 'impl=Unit: l1');
+      expect(line({'state': 'merged', 'agent': 'claude'}), 'impl=Unit: l1 [merged]');
+    });
+
     test('a running lane whose session stopped says stopped, a working one says nothing', () {
       final lane = rec(
         'l1',
