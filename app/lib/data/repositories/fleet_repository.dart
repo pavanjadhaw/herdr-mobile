@@ -190,6 +190,7 @@ class FleetRepository extends ChangeNotifier {
       sessionName: names.nameFor(machineId, paneId, FleetAgent.logPathOf(p)),
       lastActive: names.lastActiveFor(machineId, paneId, FleetAgent.logPathOf(p)),
       work: work.recordFor(machineId, p.cwd, paneId: p.id, slug: p.workRecord),
+      model: work.modelFor(machineId, FleetAgent.kindOf(p), p.cwd),
     );
   }
 
@@ -207,6 +208,7 @@ class FleetRepository extends ChangeNotifier {
             sessionName: names.nameFor(c.profile.id, p.id, FleetAgent.logPathOf(p)),
             lastActive: names.lastActiveFor(c.profile.id, p.id, FleetAgent.logPathOf(p)),
             work: work.recordFor(c.profile.id, p.cwd, paneId: p.id, slug: p.workRecord),
+            model: work.modelFor(c.profile.id, FleetAgent.kindOf(p), p.cwd),
           ),
     ];
     out.sort((a, b) {

@@ -32,7 +32,7 @@ static METHODS: &[MethodSpec] = &[MethodSpec {
     class: Class::Interactive,
     summary: "every work record this machine sees (`work feed`), with the time it was read",
     args_example: "{}",
-    result_example: "{\"read_at_ms\":1700000000000,\"records\":[{\"slug\":\"app--feat-x\",\"status\":\"active\",\"branch\":\"feat/x\",\"worktree\":\"/home/u/src/app.feat-x\",\"pr\":{\"number\":7,\"state\":\"open\",\"ci\":\"running\",\"checked_at\":\"2026-12-15T10:00:00+0000\"},\"progress\":{\"phase\":2,\"phases\":4,\"phase_name\":\"2. Build\",\"done\":5,\"total\":9,\"first_open\":\"2.3 writer\",\"grid\":[\"222\",\"210\"]}}]}",
+    result_example: "{\"read_at_ms\":1700000000000,\"records\":[{\"slug\":\"app--feat-x\",\"status\":\"active\",\"branch\":\"feat/x\",\"worktree\":\"/home/u/src/app.feat-x\",\"pr\":{\"number\":7,\"state\":\"open\",\"ci\":\"running\",\"checked_at\":\"2026-12-15T10:00:00+0000\"},\"progress\":{\"phase\":2,\"phases\":4,\"phase_name\":\"2. Build\",\"done\":5,\"total\":9,\"first_open\":\"2.3 writer\",\"grid\":[\"222\",\"210\"]}}],\"models\":{\"claude\":{\"/home/u/src/app\":\"claude-opus-5-5\"},\"codex\":{\"/home/u/src/api\":\"gpt-5.5\"},\"cursor\":null}}",
 }, MethodSpec {
     name: "done",
     kind: MethodKind::Call,
@@ -183,7 +183,7 @@ fn feed(home: &Path, timeout: Duration) -> Result<Value, WireError> {
     let read_at_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
-    Ok(json!({"read_at_ms": read_at_ms, "records": records}))
+    Ok(json!({"read_at_ms": read_at_ms, "records": records, "models": super::models::models(home)}))
 }
 
 /// A record slug is a word: the phone's text reaches `work set` as one argument.

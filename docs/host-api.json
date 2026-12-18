@@ -670,7 +670,16 @@
                   ]
                 }
               }
-            ]
+            ],
+            "models": {
+              "claude": {
+                "/home/u/src/app": "claude-opus-5-5"
+              },
+              "codex": {
+                "/home/u/src/api": "gpt-5.5"
+              },
+              "cursor": null
+            }
           }
         },
         {

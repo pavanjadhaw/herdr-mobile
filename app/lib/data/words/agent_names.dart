@@ -18,3 +18,18 @@ String agentName(String? id) {
 /// (`display_agent`), else the detected kind's [agentName]. For words only;
 /// logic keys on [Pane.agent].
 String agentLabelOf(Pane pane) => pane.displayAgent ?? agentName(pane.agent);
+
+final _claudeModelId = RegExp(r'^claude-(opus|sonnet|haiku)-(\d+)-(\d+)(?:-\d{8})?$');
+final _grokModelId = RegExp(r'^(?:cursor-)?grok-([\d.]+)');
+
+/// A model id as people say it: `claude-opus-5-5` is `Opus 5.5`, the words
+/// Claude Code itself uses, `grok-4.7-low-fast` is `Grok 4.7` (as the
+/// desktop's sidebar); an id of another shape stays as it is.
+String modelName(String id) {
+  if (_claudeModelId.firstMatch(id) case final m?) {
+    final family = m[1]!;
+    return '${family[0].toUpperCase()}${family.substring(1)} ${m[2]}.${m[3]}';
+  }
+  if (_grokModelId.firstMatch(id) case final m?) return 'Grok ${m[1]}';
+  return id;
+}

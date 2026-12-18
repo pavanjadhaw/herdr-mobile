@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../acp/acp_models.dart';
 import '../acp/background/background_work.dart';
+import '../words/agent_names.dart' show modelName;
 import 'log_mapping.dart';
 import 'log_picture.dart';
 import 'observed_contracts.dart';
@@ -41,17 +42,6 @@ import 'observed_contracts.dart';
 /// patches replace, so the same file fed twice (a resume that overlaps, a
 /// reconnect) changes nothing. Reset the mapper together with the state it
 /// feeds.
-final _claudeModelId = RegExp(r'^claude-(opus|sonnet|haiku)-(\d+)-(\d+)(?:-\d{8})?$');
-
-/// `claude-opus-5-5` as `Opus 5.5`, the words Claude Code itself uses; an id
-/// of another shape stays as it is.
-String claudeModelName(String id) {
-  final m = _claudeModelId.firstMatch(id);
-  if (m == null) return id;
-  final family = m[1]!;
-  return '${family[0].toUpperCase()}${family.substring(1)} ${m[2]}.${m[3]}';
-}
-
 class ClaudeLogMapper implements SessionLogMapper {
   ClaudeLogMapper({this.sidechain = false});
 
@@ -334,7 +324,7 @@ class ClaudeLogMapper implements SessionLogMapper {
             name: 'Model',
             category: 'model',
             value: model,
-            choices: [ConfigChoice(value: model, name: claudeModelName(model))],
+            choices: [ConfigChoice(value: model, name: modelName(model))],
           ),
         ]),
       );

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:herdr_mobile/data/words/agent_names.dart';
 import 'package:herdr_mobile/data/acp/acp_models.dart';
 import 'package:herdr_mobile/data/observed/log_picture.dart';
 import 'package:herdr_mobile/data/acp/background/background_work.dart';
@@ -790,9 +791,10 @@ void main() {
 
   group('model names', () {
     test('an id reads as the words Claude Code uses, other ids stay as they are', () {
-      expect(claudeModelName('claude-opus-5-5'), 'Opus 5.5');
-      expect(claudeModelName('claude-haiku-5-5-20260101'), 'Haiku 5.5');
-      expect(claudeModelName('my-proxy/model'), 'my-proxy/model');
+      expect(modelName('claude-opus-5-5'), 'Opus 5.5');
+      expect(modelName('claude-haiku-5-5-20260101'), 'Haiku 5.5');
+      expect(modelName('grok-4.7-low-fast'), 'Grok 4.7');
+      expect(modelName('my-proxy/model'), 'my-proxy/model');
     });
 
     test('the option offers only the model in use: a terminal session is read-only', () {
