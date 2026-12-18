@@ -39,7 +39,9 @@ const standingPermission = 'standing permission';
 
 final _standing = RegExp(
   r"(?:don.?t|do\s+not|never)\s+ask\s+again|\balways\b|\ballow\s+all\b|"
-  r'(?:this|the\s+rest\s+of\s+(?:the|this))\s+session|\ball\s+edits\b',
+  r'(?:this|the\s+rest\s+of\s+(?:the|this))\s+session|\ball\s+edits\b|'
+  // Claude Code's folder trust: its hooks and settings run from then on
+  r'\btrust\s+this\s+folder\b',
   caseSensitive: false,
 );
 

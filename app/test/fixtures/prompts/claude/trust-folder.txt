@@ -1,0 +1,23 @@
+# agent: claude
+# hc: hc 0.1.23
+# claude: 2.1.352 (Claude Code)
+# status: blocked
+# captured: 2026-12-18T04:43:32Z
+# source: hc read t48 (plain text; the scratch folder's path replaced)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Accessing workspace:
+
+ /home/me/src/new-project
+
+ Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this
+ folder first.
+
+ Claude Code'll be able to read, edit, and execute files here.
+
+ Files here can run code and change settings without asking. Security guide
+
+ ❯ No, exit
+   Yes, I trust this folder
+
+ enter to confirm · esc to cancel
