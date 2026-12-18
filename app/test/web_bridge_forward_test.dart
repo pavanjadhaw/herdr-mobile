@@ -519,11 +519,14 @@ void main() {
       final echo = _Echo();
       await echo.start();
       final rig = _rig(targetPort: () => echo.port, idle: const Duration(milliseconds: 150));
-      final info = await rig.host.open(const PortForward('localhost', 4999, machineName: 'm'));
+      // The echo's own port is always taken here, so both opens fall back the same way. With 4999,
+      // another test holding it at the first open but not the relaunch gave the relaunch 4999.
+      final forward = PortForward('localhost', echo.port, machineName: 'm');
+      final info = await rig.host.open(forward);
       // Polled, not a fixed wait: a busy machine stops the listener later than 450 ms.
       await eventually(() => rig.host.livePorts.isEmpty, timeout: _idleStopBound, reason: 'the listener to stop idle');
       await _expectRefused(info.port);
-      final back = await rig.host.open(const PortForward('localhost', 4999, machineName: 'm'));
+      final back = await rig.host.open(forward);
       expect((back.port, back.token), (info.port, info.token));
     });
 
