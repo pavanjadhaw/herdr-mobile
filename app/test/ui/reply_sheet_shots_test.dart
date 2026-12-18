@@ -71,6 +71,8 @@ void main() {
         h.previews.set('a/w1:p1', const [
           '\$ flutter build apk',
           'Running Gradle task assembleRelease…',
+          '  The release run is at https://github.com/pavanjadhaw/herdr-mobile/actions/r',
+          '  uns/50219037549 and the APK lands in about twenty minutes from now on.  ',
         ], prompt: prompt);
         final key = GlobalKey();
         await tester.pumpWidget(
