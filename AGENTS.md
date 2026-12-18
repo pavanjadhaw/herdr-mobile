@@ -181,6 +181,10 @@ cannot be filtered, `fix(test):` and `feat(gallery):` can.
 - **Release commits** are `chore(release): x.y.z, <headline>`. The tag, not the
   subject, is what `release.yml` reads.
 
+**Finished PRs are merged to `main`** (merge commits, stacked PRs in stack
+order) and main's build is installed on the S23 at once; don't leave work in
+open PRs. Why: the owner asked, 2026-12-18, after 14 PRs piled up open.
+
 **PRs go to `pavanjadhaw/herdr-mobile`**, never upstream `tuan3w`: run
 `gh repo set-default pavanjadhaw/herdr-mobile` in a new clone, or `gh` picks the
 `upstream` remote. Why: a PR landed upstream by mistake twice (2026-12-17).
