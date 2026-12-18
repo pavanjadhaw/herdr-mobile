@@ -1,6 +1,7 @@
 // The reply sheet's keyboard Send on an empty field is a bare Enter. While the
 // sheet asks a question that would choose whatever the agent has highlighted,
 // past the chips' hold and guard; the pane screen refuses exactly this.
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
@@ -103,5 +104,46 @@ void main() {
     expect([for (final (m, _) in h.transports['a']!.calls) m], contains('pane.send_input'));
     await tester.pump(const Duration(seconds: 5));
     await teardownBoard(tester, h);
+  });
+
+  testWidgets('the Enter key sends typed text, as the terminal would; empty, it is a bare Enter', (tester) async {
+    final h = await _sheet(tester);
+    await tester.pump(Dwell.tapGuard * 2);
+    final enter = find.bySemanticsLabel('Enter');
+
+    await tester.enterText(find.descendant(of: find.byType(ReplySheet), matching: find.byType(TextField)), 'ship it');
+    await tester.tap(enter);
+    await tester.pump();
+    expect([for (final (m, _) in h.transports['a']!.calls) m], contains('pane.send_input'));
+    expect(_sentKeys(h), isNot(contains(['enter'])), reason: 'not a bare Enter that leaves the text behind');
+    await tester.pump(const Duration(seconds: 5));
+
+    await tester.enterText(find.descendant(of: find.byType(ReplySheet), matching: find.byType(TextField)), '');
+    await tester.tap(enter);
+    await tester.pump();
+    expect(_sentKeys(h).last, ['enter']);
+    await tester.pump(const Duration(seconds: 5));
+    await teardownBoard(tester, h);
+  });
+
+  testWidgets('a link in the whole question is tappable, without the full stop after it', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: QuestionWash(
+            question: 'Open https://github.com/o/r/actions. Then tell me.',
+            size: QuestionWashSize.full,
+            onLink: (_) {},
+          ),
+        ),
+      ),
+    );
+    final links = <String>[];
+    tester.widget<RichText>(find.byType(RichText).first).text.visitChildren((s) {
+      if (s is TextSpan && s.recognizer is TapGestureRecognizer) links.add(s.text!);
+      return true;
+    });
+    expect(links, ['https://github.com/o/r/actions']);
   });
 }

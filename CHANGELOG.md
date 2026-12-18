@@ -6,6 +6,11 @@ release.
 
 ## [Unreleased]
 
+- In the reply sheet, the Enter key under the field sends what you typed,
+  as Enter does in the terminal; before, it pressed a bare Enter and left
+  your text unsent. With nothing typed it still presses Enter.
+- A link in the agent's message in the reply sheet opens on a tap.
+
 ## [0.1.83] - 2026-12-18
 
 ### Your work, as the desktop shows it

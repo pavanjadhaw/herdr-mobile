@@ -21,6 +21,7 @@ import 'package:herdr_mobile/ui/core/kit.dart';
 import '../../support/tap_guard.dart';
 import '../agent_session/composer.dart' show composerReason;
 import '../composer/composer_frame.dart';
+import '../../support/open_link.dart';
 import 'agent_navigation.dart';
 import 'agent_card.dart';
 import 'answer_surface.dart';
@@ -287,7 +288,7 @@ class _SessionAsk extends StatelessWidget {
           ),
         if (blockedSummary(session) case final summary?) ...[
           const SizedBox(height: Gap.md),
-          QuestionWash(question: summary, size: QuestionWashSize.full),
+          QuestionWash(question: summary, size: QuestionWashSize.full, onLink: openTappedLink),
         ],
         const SizedBox(height: Gap.md),
         AppButton(
@@ -515,7 +516,12 @@ class _AgentReplyState extends State<AgentReply> with TapGuardState<AgentReply>,
                 _SheetPreview(lines: preview?.lines, dim: !live),
                 if (a.status == AgentStatus.blocked && live && prompt != null) ...[
                   const SizedBox(height: Gap.md),
-                  QuestionWash(question: prompt.question, subject: prompt.subject, size: QuestionWashSize.full),
+                  QuestionWash(
+                    question: prompt.question,
+                    subject: prompt.subject,
+                    size: QuestionWashSize.full,
+                    onLink: openTappedLink,
+                  ),
                   const SizedBox(height: Gap.sm),
                   ReplyChips(
                     prompt: prompt,
@@ -596,7 +602,9 @@ class _AgentReplyState extends State<AgentReply> with TapGuardState<AgentReply>,
                       KeyCap(
                         icon: LucideIcons.cornerDownLeft,
                         semanticLabel: 'Enter',
-                        onTap: enabled ? () => _reply.sendKey('enter') : null,
+                        // With text typed, Enter is what sends it, as in the
+                        // terminal; a bare Enter left the text behind unsent.
+                        onTap: enabled ? () => _input.text.trim().isEmpty ? _reply.sendKey('enter') : _submit() : null,
                       ),
                     ],
                   ),
