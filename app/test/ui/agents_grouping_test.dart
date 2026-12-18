@@ -942,6 +942,34 @@ void main() {
       expect([for (final l in g.lanes) '${l.id}:${l.state}'], ['2:merged', '3:waiting']);
     });
 
+    test('a running lane whose session stopped says stopped, a working one says nothing', () {
+      final lane = rec(
+        'l1',
+        extra: {
+          'lane': {
+            'parent': 'base',
+            'change': 'export',
+            'phases': ['1'],
+            'name': '1. Unit: l1',
+            'state': 'running',
+          },
+        },
+      );
+      List<String> lines(AgentStatus s) => boardEntries(
+        boardLayout(
+          [row('impl', s, work: lane), row('b', AgentStatus.idle, work: base)],
+          const [],
+          attention,
+          now: noon,
+          records: {
+            m.profile.id: [base, lane],
+          },
+        ),
+      ).map(lineOf).toList();
+      expect(lines(AgentStatus.done), contains('impl=Unit: l1 [stopped]'));
+      expect(lines(AgentStatus.working), contains('impl=Unit: l1'));
+    });
+
     test('the lead comes first, named Lead; needs you still wins; a lane is never the lead', () {
       // The record names the lead by its terminal, which is the hc pane id.
       final led = rec(

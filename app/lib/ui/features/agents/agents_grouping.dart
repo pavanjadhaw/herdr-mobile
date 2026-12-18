@@ -778,7 +778,10 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
     String? word(AgentRowData m) {
       if (m.status == AgentStatus.blocked) return null;
       final st = m.work!.laneParent == null || m.work!.laneName.isEmpty ? '' : m.work!.laneState;
-      return st.isEmpty || st == 'running' ? null : st;
+      // A running lane whose session stopped says so: its done or idle mark
+      // read as finished under the merged lanes (desktop f992bdd).
+      if (st == 'running') return m.status == AgentStatus.done || m.status == AgentStatus.idle ? 'stopped' : null;
+      return st.isEmpty ? null : st;
     }
 
     final status = boardOrder.firstWhere((s) => members.any((m) => m.status == s));
