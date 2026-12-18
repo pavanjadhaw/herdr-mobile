@@ -854,6 +854,59 @@ void main() {
       expect([for (final l in e.whereType<AgentLine>()) l.last], [true, true, true, true]);
     });
 
+    test('a lone session resting on work that waits on review says in review', () {
+      final allDone = {'done': 3, 'total': 3, 'phase': 1, 'phases': 1};
+      final openPr = {'number': 7, 'state': 'open'};
+      final review = rec('r', extra: {'status': 'review'});
+      final prDone = rec('p', extra: {'status': 'active', 'pr': openPr, 'progress': allDone});
+      final prOpenTasks = rec(
+        'o',
+        extra: {
+          'status': 'active',
+          'pr': openPr,
+          'progress': {...allDone, 'done': 2},
+        },
+      );
+      final prNoTasks = rec('n', extra: {'status': 'active', 'pr': openPr});
+      Map<String, Object?> parked(Map<String, Object?> pr) => {
+        'status': 'parked',
+        'pr': {...openPr, ...pr},
+        'progress': {...allDone, 'done': 2},
+      };
+      final greenParked = rec('g', extra: parked({'ci': 'pass'}));
+      final greenDraft = rec('gd', extra: parked({'ci': 'pass', 'draft': true}));
+      final greenConflict = rec('gc', extra: parked({'ci': 'pass', 'conflict': true}));
+      final over = rec('d', extra: {'status': 'done', 'pr': openPr, 'progress': allDone});
+      final layout = boardLayout(
+        [
+          row('r', AgentStatus.idle, work: review),
+          row('p', AgentStatus.done, work: prDone),
+          row('pw', AgentStatus.working, work: rec('pw', extra: {'status': 'review'})),
+          row('o', AgentStatus.idle, work: prOpenTasks),
+          row('n', AgentStatus.idle, work: prNoTasks),
+          row('g', AgentStatus.idle, work: greenParked),
+          row('gd', AgentStatus.idle, work: greenDraft),
+          row('gc', AgentStatus.idle, work: greenConflict),
+          row('d', AgentStatus.idle, work: over),
+        ],
+        const [],
+        attention,
+        now: noon,
+      );
+      final words = {for (final l in boardEntries(layout).whereType<AgentLine>()) l.agent.key: l.word};
+      expect(words, {
+        'r': 'in review',
+        'p': 'in review',
+        'pw': null,
+        'o': null,
+        'n': 'in review',
+        'g': 'in review',
+        'gd': null,
+        'gc': null,
+        'd': null,
+      });
+    });
+
     test('one row per lane saying its state, and the header counts running lanes', () {
       WorkRecord stated(String slug, String phase, String state) => rec(
         slug,
@@ -1051,6 +1104,16 @@ void main() {
         },
       );
       expect(boardEntries(layout).map(lineOf), ['h:working', 'x']);
+    });
+
+    test('work without lanes counts its sessions at work for the header', () {
+      final x = rec('x');
+      WorkGroup groupOf(List<AgentStatus> st) => boardEntries(
+        boardLayout([for (final (i, s) in st.indexed) row('x$i', s, work: x)], const [], attention, now: noon),
+      ).whereType<WorkGroupLine>().single.group;
+      final busy = groupOf([AgentStatus.working, AgentStatus.idle, AgentStatus.working]);
+      expect((busy.running, busy.working, busy.count), (null, 2, 3));
+      expect(groupOf([AgentStatus.idle, AgentStatus.done]).working, 0);
     });
 
     test('14 sessions on one change are one group of 14 rows', () {

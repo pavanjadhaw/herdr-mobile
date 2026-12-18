@@ -514,6 +514,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                           running: g.group.running,
                           merged: g.group.merged,
                           laneCount: g.group.laneCount,
+                          working: g.group.working,
                           queued: [
                             for (final l in g.group.lanes)
                               if (l.state == 'waiting') l,

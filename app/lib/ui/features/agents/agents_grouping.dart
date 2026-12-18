@@ -631,6 +631,7 @@ class WorkGroup {
     this.running,
     this.merged = 0,
     this.laneCount = 0,
+    this.working = 0,
     this.leadRow,
     required this.status,
   });
@@ -675,6 +676,10 @@ class WorkGroup {
   /// Of [laneCount] lanes, those merged: the header says `3/7 merged` while none runs.
   final int merged;
   final int laneCount;
+
+  /// Listed sessions at work: the header of work without lanes says
+  /// `2 working` while any is, as the desktop does, else the session count.
+  final int working;
 
   /// The row key of the work's lead ([WorkRecord.leadTerminal]): listed
   /// first, after what needs the person, named `Lead`. Null when no member
@@ -775,6 +780,7 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
           : allLanes.where((l) => laneAtWork(l, laneSession(l, members.first.machine.snapshot.panes))).length,
       merged: allLanes.where((l) => l.state == 'merged' || l.state == 'done').length,
       laneCount: allLanes.length,
+      working: shown.where((m) => m.status == AgentStatus.working).length,
       leadRow: leadRow?.key,
       status: status,
     );
@@ -784,6 +790,10 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
   }
   return out;
 }
+
+/// `in review` for a resting session whose work record waits on review.
+String? inReviewWord(AgentRowData r) =>
+    (r.status == AgentStatus.idle || r.status == AgentStatus.done) && (r.work?.inReview ?? false) ? 'in review' : null;
 
 /// Whether [r]'s agent session handed off to a newer session (`work handoff`,
 /// its record's `handed_off`) and its tab is only left open: the desktop does
@@ -1119,7 +1129,9 @@ List<AgentEntry> _sectionLines(
         last: last,
         front: blocked && i == 0 && !row.stale,
         name: group?.names[row.key],
-        word: group?.words[row.key],
+        // A lone session whose work waits on review says so, as the
+        // desktop's header does, instead of how long it has been idle.
+        word: group?.words[row.key] ?? (group == null ? inReviewWord(row) : null),
         group: group,
       ),
       SessionItem(:final session) => SessionLine(
