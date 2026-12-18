@@ -28,18 +28,23 @@ import 'tokens.dart';
 /// without sliding (dragging still works).
 Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder}) {
   final navigator = Navigator.of(context);
-  // Themes set between the opener and the navigator still apply in the sheet.
+  // Themes set between the opener and the navigator still apply in the sheet,
+  // except the palette: the sheet paints the app's surface, so a surface's own
+  // ink (the docked ask's Ds.ask, dark on amber) would be dark on dark there.
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   return navigator.push(
     SheetRoute<T>(
       reduced: Motion.reduced(context),
       builder: (ctx) => themes.wrap(
-        Semantics(
-          scopesRoute: true,
-          namesRoute: true,
-          explicitChildNodes: true,
-          label: MaterialLocalizations.of(ctx).dialogLabel,
-          child: SafeArea(top: false, child: builder(ctx)),
+        Theme(
+          data: Theme.of(ctx), // the route's, above the captured themes
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: MaterialLocalizations.of(ctx).dialogLabel,
+            child: SafeArea(top: false, child: builder(ctx)),
+          ),
         ),
       ),
     ),
