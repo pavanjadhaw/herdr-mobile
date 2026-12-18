@@ -486,7 +486,10 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
       ),
     );
 
-    final checked = pr?.checkedAt;
+    // A merged or closed PR is final: its state said once, no CI, review or
+    // check age (it read `#21 closed · closed`, `stale · checked 25m ago`).
+    final prOver = pr != null && (pr.state == 'merged' || pr.state == 'closed');
+    final checked = prOver ? null : pr?.checkedAt;
     final prAge = checked == null ? null : now.difference(checked);
     final running = [...r.running, if (r.subagents > 0) r.subagents == 1 ? '1 subagent' : '${r.subagents} subagents'];
     // The sheet's own inset (4) plus 16 puts the header and rows on the
@@ -581,14 +584,22 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
                               text: '#${pr.number}',
                               style: Mono.small.copyWith(color: ds.text),
                             ),
-                            TextSpan(text: ' ${pr.draft ? 'draft' : pr.state} · '),
-                            TextSpan(
-                              text: ciWord(pr),
-                              // design-lint: allow(raw-type) colour only, the size and weight come from the line
-                              style: TextStyle(color: ciInk(ds, pr)),
-                            ),
-                            if (pr.review.isNotEmpty) TextSpan(text: ' · ${pr.review.replaceAll('_', ' ')}'),
-                            if (pr.conflict)
+                            if (prOver)
+                              TextSpan(
+                                text: ' ${ciWord(pr)}',
+                                // design-lint: allow(raw-type) colour only, the size and weight come from the line
+                                style: TextStyle(color: ciInk(ds, pr)),
+                              )
+                            else ...[
+                              TextSpan(text: ' ${pr.draft ? 'draft' : pr.state} · '),
+                              TextSpan(
+                                text: ciWord(pr),
+                                // design-lint: allow(raw-type) colour only, the size and weight come from the line
+                                style: TextStyle(color: ciInk(ds, pr)),
+                              ),
+                            ],
+                            if (!prOver && pr.review.isNotEmpty) TextSpan(text: ' · ${pr.review.replaceAll('_', ' ')}'),
+                            if (!prOver && pr.conflict)
                               TextSpan(
                                 text: ' · conflict',
                                 // design-lint: allow(raw-type) colour only, the size and weight come from the line
