@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../words/agent_names.dart' show agentName;
 import 'herdr_models.dart' show AgentStatus, Pane;
 
 // A work record as the host's `work.feed` answers it (`work feed`, dotfiles
@@ -323,13 +324,14 @@ class WorkRecord {
   String? get laneChange => _json['lane'] is Map ? _text((_json['lane'] as Map)['change']) : null;
   String get laneName => _json['lane'] is Map ? _text((_json['lane'] as Map)['name']) ?? '' : '';
 
-  /// The agent a lane runs on, as the phone names it (`Claude`, `Cursor`,
-  /// `Codex`): its session's, else the one its phase asks for; null once it
-  /// merged. `work lanes` spreads lanes over agents (desktop fc78d7c).
+  /// The agent a lane runs on, as the phone names it ([agentName]: `Claude
+  /// Code`, `Cursor`, `Codex`): its session's, else the one its phase asks
+  /// for; null once it merged. `work lanes` spreads lanes over agents
+  /// (desktop fc78d7c).
   String? get laneAgent {
     if (_json['lane'] case final Map l when laneState != 'merged') {
       final a = _text(l['agent']) ?? _text(l['want']);
-      return a == null ? null : (const {'claude': 'Claude', 'cursor': 'Cursor', 'codex': 'Codex'}[a] ?? a);
+      return a == null ? null : agentName(a);
     }
     return null;
   }
@@ -661,4 +663,52 @@ List<WorkRecord> parseWorkFeed(List<Object?> raw) {
     if (WorkRecord.tryParse(j) case final rec?) out.add(rec);
   }
   return out;
+}
+
+/// Which model each folder's newest Claude and Codex session uses, and the
+/// model Cursor is set to, as the machine's helper read them from the agents'
+/// own files (`work.feed`'s `models`, the desktop's f42efc1). A folder with no
+/// session of that agent has none: the phone never guesses one.
+@immutable
+class WorkModels {
+  const WorkModels({this.claude = const {}, this.codex = const {}, this.cursor});
+
+  static WorkModels parse(Object? j) {
+    if (j is! Map) return const WorkModels();
+    Map<String, String> byFolder(Object? m) => {
+      if (m is Map)
+        for (final e in m.entries)
+          if (e.value is String && (e.value as String).isNotEmpty) normWorkPath('${e.key}'): e.value as String,
+    };
+    final c = j['cursor'];
+    return WorkModels(
+      claude: byFolder(j['claude']),
+      codex: byFolder(j['codex']),
+      cursor: c is String && c.isNotEmpty ? c : null,
+    );
+  }
+
+  final Map<String, String> claude;
+  final Map<String, String> codex;
+  final String? cursor;
+
+  /// The model id of agent [kind] (`claude`, `codex`, `cursor`) in [cwd], or
+  /// null when not known.
+  String? of(String? kind, String? cwd) => switch (kind) {
+    'claude' => claude[normWorkPath(cwd)],
+    'codex' => codex[normWorkPath(cwd)],
+    final k? when k.contains('cursor') => cursor,
+    _ => null,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkModels && mapEquals(other.claude, claude) && mapEquals(other.codex, codex) && other.cursor == cursor;
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAllUnordered(claude.entries.map((e) => '${e.key}=${e.value}')),
+    Object.hashAllUnordered(codex.entries.map((e) => '${e.key}=${e.value}')),
+    cursor,
+  );
 }

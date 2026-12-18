@@ -6,6 +6,7 @@ pub mod herdrctl;
 pub mod keeper;
 pub mod machines;
 pub mod made;
+pub mod models;
 pub mod ports;
 pub mod search;
 pub mod thumb;

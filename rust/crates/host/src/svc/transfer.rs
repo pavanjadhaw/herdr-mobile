@@ -928,6 +928,9 @@ mod tests {
         fs::create_dir(&state).expect("state");
         fs::set_permissions(&state, fs::Permissions::from_mode(0o755)).expect("chmod");
         fs::create_dir(state.join("keepers")).expect("keepers");
+        // set, not left to the umask: under umask 002 it would be 0775
+        fs::set_permissions(state.join("keepers"), fs::Permissions::from_mode(0o755))
+            .expect("chmod");
         reserve_path(home.path(), "s", "x", at_now()).expect("reserve");
         let folder = state.join("inbox").join(session_folder("s"));
         assert_eq!(mode_of(&state.join("inbox")), 0o700);

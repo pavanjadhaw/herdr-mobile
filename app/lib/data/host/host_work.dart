@@ -30,11 +30,13 @@ class HostWork {
     await _call('done', {'slug': slug}, const Duration(seconds: 25));
   }
 
-  Future<List<WorkRecord>> feed() async {
+  /// The records, and which model each folder's newest agent session uses
+  /// ([WorkModels]; empty from a helper that predates it).
+  Future<(List<WorkRecord>, WorkModels)> feed() async {
     final answer = await _call('feed');
     if (answer is! Map || answer['records'] is! List) {
       throw const HostException('bad_response', 'work.feed answered something else');
     }
-    return parseWorkFeed(answer['records'] as List);
+    return (parseWorkFeed(answer['records'] as List), WorkModels.parse(answer['models']));
   }
 }

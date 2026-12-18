@@ -8,6 +8,7 @@ import '../../../data/models/machine_profile.dart';
 import '../../../data/models/work_record.dart';
 import '../../../data/repositories/agent_screens.dart' show PaneAgent;
 import '../../../data/repositories/fleet_repository.dart';
+import '../../../data/words/agent_names.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/work_records.dart';
 import '../../core/kit.dart';
@@ -458,6 +459,13 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
     // As the desktop's Work tab: `Lead` on the lead's own session, and a
     // lane's link to its lead.
     final isLead = widget.paneId != null && r.leadTerminal == widget.paneId;
+    // The session it was opened from: its agent and model, as the desktop's
+    // `Work · iki · sh · Claude Opus 5.5` (f42efc1).
+    final from = widget.paneId == null ? null : widget.machine.paneById(widget.paneId!);
+    final model = from == null ? null : widget.read.models.of(FleetAgent.kindOf(from), from.cwd);
+    final agent = from == null || from.agent == null
+        ? null
+        : [agentLabelOf(from), if (model != null) modelName(model)].join(' · ');
     final parent = r.laneParent == null ? null : widget.read.records.where((x) => x.slug == r.laneParent).firstOrNull;
     final toLead = _paneTap(parent?.leadTerminal);
     final readAge = now.difference(widget.read.readAt);
@@ -497,7 +505,7 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
                 child: Text(
                   // As the desktop's `Lead · iki · ichi` and its Board cards: the
                   // computer, then the machine on it (desktop f8c53f4).
-                  '${isLead ? 'Lead' : 'Work'} · ${[?_otherComputer(widget.machine.profile), widget.machine.profile.label].join(' · ')}',
+                  '${isLead ? 'Lead' : 'Work'} · ${[?_otherComputer(widget.machine.profile), widget.machine.profile.label, ?agent].join(' · ')}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Type.caption.copyWith(color: ds.textMuted),
