@@ -10,6 +10,9 @@ release.
   as Enter does in the terminal; before, it pressed a bare Enter and left
   your text unsent. With nothing typed it still presses Enter.
 - A link in the agent's message in the reply sheet opens on a tap.
+- Links in the reply sheet's terminal preview open on a tap, also one the
+  terminal broke over two lines, and long lines wrap instead of running
+  past the right edge.
 
 ## [0.1.83] - 2026-12-18
 

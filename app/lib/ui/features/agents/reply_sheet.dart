@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -666,9 +667,9 @@ class _AgentReplyState extends State<AgentReply> with TapGuardState<AgentReply>,
 }
 
 /// The terminal tail: [rows] rows in view, up to everything the preview kept
-/// (8) by scrolling up; nothing wraps, a long line (a command about to run)
-/// scrolls sideways instead of being cut off.
-class _SheetPreview extends StatelessWidget {
+/// (8) by scrolling up. A long line wraps rather than running past the edge,
+/// and an `http(s)` link opens on a tap, also one the terminal wrapped.
+class _SheetPreview extends StatefulWidget {
   const _SheetPreview({required this.lines, required this.dim});
 
   final List<PreviewLine>? lines;
@@ -677,12 +678,55 @@ class _SheetPreview extends StatelessWidget {
   static const rows = 6;
 
   @override
+  State<_SheetPreview> createState() => _SheetPreviewState();
+}
+
+class _SheetPreviewState extends State<_SheetPreview> {
+  final _taps = <TapGestureRecognizer>[];
+
+  void _clear() {
+    for (final t in _taps) {
+      t.dispose();
+    }
+    _taps.clear();
+  }
+
+  @override
+  void dispose() {
+    _clear();
+    super.dispose();
+  }
+
+  /// [text] with the pieces of links on it underlined and tappable.
+  TextSpan _line(String text, int index, List<PreviewLink> links, TextStyle style) {
+    final spans = <TextSpan>[];
+    var at = 0;
+    for (final l in links) {
+      if (l.line != index) continue;
+      final tap = TapGestureRecognizer()..onTap = () => openTappedLink(l.url);
+      _taps.add(tap);
+      spans
+        ..add(TextSpan(text: text.substring(at, l.start)))
+        ..add(
+          TextSpan(
+            text: text.substring(l.start, l.end),
+            style: const TextStyle(decoration: TextDecoration.underline),
+            recognizer: tap,
+          ),
+        );
+      at = l.end;
+    }
+    spans.add(TextSpan(text: text.substring(at)));
+    return TextSpan(style: style, children: spans);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ds = context.ds;
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
     const style = Mono.small;
     final line = scaler.scale(style.fontSize!) * style.height!;
-    final tail = lines;
+    final tail = widget.lines;
     Widget content;
     if (tail == null) {
       content = Align(
@@ -695,28 +739,25 @@ class _SheetPreview extends StatelessWidget {
         child: Text('No output yet', style: style.copyWith(color: ds.textMuted)),
       );
     } else {
+      _clear();
+      final links = previewLinks([for (final l in tail) l.text]);
       content = SingleChildScrollView(
         // Anchored to the newest line.
         reverse: true,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final (i, l) in tail.indexed)
-                Text(
-                  l.text,
-                  softWrap: false,
-                  textScaler: scaler,
-                  style: style.copyWith(color: i == tail.length - 1 ? ds.text : ds.textSecondary),
-                ),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, l) in tail.indexed)
+              Text.rich(
+                _line(l.text, i, links, style.copyWith(color: i == tail.length - 1 ? ds.text : ds.textSecondary)),
+                textScaler: scaler,
+              ),
+          ],
         ),
       );
     }
     final panel = SizedBox(
-      height: rows * line * 1.04 + 2 * (Gap.sm + Gap.hair),
+      height: _SheetPreview.rows * line * 1.04 + 2 * (Gap.sm + Gap.hair),
       child: Panel(
         padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.sm + Gap.hair),
         child: Align(alignment: Alignment.bottomLeft, child: content),
@@ -725,9 +766,60 @@ class _SheetPreview extends StatelessWidget {
     return Semantics(
       label: tail == null || tail.isEmpty ? 'Terminal preview' : 'Terminal preview: ${tail.last.text}',
       excludeSemantics: true,
-      child: dim ? Opacity(opacity: 0.55, child: panel) : panel,
+      child: widget.dim ? Opacity(opacity: 0.55, child: panel) : panel,
     );
   }
+}
+
+/// One piece of an `http(s)` link on line [line], `[start, end)`; [url] is the
+/// whole address, also when the terminal wrapped it over several lines.
+typedef PreviewLink = ({int line, int start, int end, String url});
+
+final _previewUrl = RegExp(r'https?://[^\s<>"`]+');
+final _previewUrlGoesOn = RegExp(r'^(\s*)([^\s<>"`]+)');
+
+/// Closing punctuation after a link belongs to the sentence, not the address.
+final _previewUrlTrailing = RegExp(r"[.,;:!?)\]']+$");
+
+/// The `http(s)` links in a terminal tail, in order. A link that reaches the
+/// right edge (the widest line) goes on at the start of the next line, as the
+/// terminal wrapped it, and each piece opens the whole address.
+///
+/// shortcut: the edge is guessed from the widest line, so a URL ending a full
+/// line followed by an unspaced word joins it; pass the pane width if that bites.
+@visibleForTesting
+List<PreviewLink> previewLinks(List<String> lines) {
+  final width = lines.fold(0, (w, l) => math.max(w, l.trimRight().length));
+  final out = <PreviewLink>[];
+  var taken = (line: -1, end: 0); // a continuation already used at a line's start
+  for (var i = 0; i < lines.length; i++) {
+    for (final m in _previewUrl.allMatches(lines[i])) {
+      if (taken.line == i && m.start < taken.end) continue;
+      var url = m[0]!;
+      final pieces = <PreviewLink>[(line: i, start: m.start, end: m.end, url: '')];
+      var j = i;
+      while (j + 1 < lines.length && pieces.last.end == lines[j].trimRight().length && pieces.last.end >= width - 1) {
+        final next = _previewUrlGoesOn.firstMatch(lines[j + 1]);
+        if (next == null || next[2]!.startsWith(_previewUrl)) break;
+        url += next[2]!;
+        j++;
+        pieces.add((line: j, start: next[1]!.length, end: next.end, url: ''));
+        taken = (line: j, end: next.end);
+      }
+      final trimmed = url.replaceFirst(_previewUrlTrailing, '');
+      final last = pieces.removeLast();
+      pieces.add((
+        line: last.line,
+        start: last.start,
+        end: math.max(last.start, last.end - (url.length - trimmed.length)),
+        url: '',
+      ));
+      for (final p in pieces) {
+        if (p.end > p.start) out.add((line: p.line, start: p.start, end: p.end, url: trimmed));
+      }
+    }
+  }
+  return out;
 }
 
 /// A sheet's height while it has nothing to show yet, or `All clear`.
