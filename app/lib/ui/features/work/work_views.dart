@@ -956,8 +956,6 @@ class WorkScreen extends StatelessWidget {
                     if (active > 0) '$active active',
                     if (review > 0) '$review review',
                     if (active + review == 0) countOf(all.length, 'record'),
-                    if (unread.isNotEmpty)
-                      '${unread.length == 1 ? unread.single : '${unread.length} machines'} unreachable, not shown',
                   ].join(' · '),
                   style: Type.secondary.copyWith(color: ds.textSecondary),
                 ),
@@ -1011,6 +1009,14 @@ class WorkScreen extends StatelessWidget {
                   ],
                 ),
               ],
+              // Its own section, as a read machine's, so the reason is never cut off in the subtitle.
+              for (final label in unread)
+                SliverToBoxAdapter(
+                  child: SectionLabel(
+                    label: label,
+                    trailing: Text('unreachable, not shown', style: Type.caption.copyWith(color: ds.textMuted)),
+                  ),
+                ),
               SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + Gap.xl)),
             ],
           );
