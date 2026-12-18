@@ -129,8 +129,10 @@ class MachinePaneRow extends StatelessWidget {
         // between them, since a workspace with several tabs needs it as well
         // as the folder.
         : [
-            whereLine(agent: agent != null ? name : null, title: title),
-            if (agent != null && model != null) modelName(model),
+            whereLine(
+              agent: agent != null ? agentModelWords(FleetAgent.kindOf(pane) ?? agent, model) : null,
+              title: title,
+            ),
             ?tabLabel,
             whereLine(folder: folder, title: title),
           ].where((s) => s.isNotEmpty).join(' · ');

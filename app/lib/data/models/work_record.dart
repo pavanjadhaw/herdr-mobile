@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import '../words/agent_names.dart' show agentName;
 import 'herdr_models.dart' show AgentStatus, Pane;
 
 // A work record as the host's `work.feed` answers it (`work feed`, dotfiles
@@ -324,14 +323,14 @@ class WorkRecord {
   String? get laneChange => _json['lane'] is Map ? _text((_json['lane'] as Map)['change']) : null;
   String get laneName => _json['lane'] is Map ? _text((_json['lane'] as Map)['name']) ?? '' : '';
 
-  /// The agent a lane runs on, as the phone names it ([agentName]: `Claude
-  /// Code`, `Cursor`, `Codex`): its session's, else the one its phase asks
-  /// for; null once it merged. `work lanes` spreads lanes over agents
+  /// The agent a lane runs on, by its key as rows say agents
+  /// (`agentModelWords`: `claude`, `cursor`, `codex`): its session's, else the
+  /// one its phase asks for; null once it merged. `work lanes` spreads lanes over agents
   /// (desktop fc78d7c).
   String? get laneAgent {
     if (_json['lane'] case final Map l when laneState != 'merged') {
       final a = _text(l['agent']) ?? _text(l['want']);
-      return a == null ? null : agentName(a);
+      return a?.toLowerCase();
     }
     return null;
   }

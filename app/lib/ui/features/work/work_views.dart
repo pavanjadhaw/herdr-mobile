@@ -460,12 +460,11 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
     // lane's link to its lead.
     final isLead = widget.paneId != null && r.leadTerminal == widget.paneId;
     // The session it was opened from: its agent and model, as the desktop's
-    // `Work · iki · sh · Claude Opus 5.5` (f42efc1).
+    // `Work · iki · sh · claude · opus 5.5` (f42efc1).
     final from = widget.paneId == null ? null : widget.machine.paneById(widget.paneId!);
     final model = from == null ? null : widget.read.models.of(FleetAgent.kindOf(from), from.cwd);
-    final agent = from == null || from.agent == null
-        ? null
-        : [agentLabelOf(from), if (model != null) modelName(model)].join(' · ');
+    final kind = from == null ? null : FleetAgent.kindOf(from);
+    final agent = kind == null ? null : agentModelWords(kind, model);
     final parent = r.laneParent == null ? null : widget.read.records.where((x) => x.slug == r.laneParent).firstOrNull;
     final toLead = _paneTap(parent?.leadTerminal);
     final readAge = now.difference(widget.read.readAt);

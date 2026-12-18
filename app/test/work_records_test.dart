@@ -787,11 +787,7 @@ void main() {
     };
     h.fleet.work.refresh();
     await pumpUi(tester, h);
-    expect(
-      find.textContaining('Claude Code · Opus 5.5'),
-      findsOneWidget,
-      reason: 'only the folder whose session said so',
-    );
+    expect(find.textContaining('claude · opus 5.5'), findsOneWidget, reason: 'only the folder whose session said so');
     await teardownUi(tester, h);
   });
 }
