@@ -614,13 +614,22 @@ PromptInfo? _arrowMenu(
     // [loose]: the nearest question-like row above, and what is said between
     // it and the choices (the folder, the warning) as the subject.
     final q = _questionRowAbove(body.sublist(0, start)) ?? start - 1;
-    return _promptOf(
+    final block = body.sublist(q + 1, start);
+    final p = _promptOf(
       body: body,
       q: q,
-      block: body.sublist(q + 1, start),
+      block: block,
       scrolled: scrolled,
       replies: (reason, cut) => _arrowReplies(texts, selected, reason, cut),
     );
+    // The prose's own question ("Is this a project you created or one you
+    // trust?") asks better than its heading ("Accessing workspace:"), and the
+    // rows before the prose (the folder) are what it asks about; the rest is
+    // boilerplate the card would bury the folder in. Risk was judged on it all.
+    final asked = _proseQuestion.firstMatch(block.map((r) => r.trim()).join(' '));
+    final about = block.takeWhile((r) => !_sentence.hasMatch(r.trim())).toList();
+    if (asked == null || about.isEmpty) return p;
+    return PromptInfo(question: _cap(asked[1]!, _questionMax), subject: _subjectText(about), replies: p.replies);
   }
   // The question and what it is about (rows under a header, else the row
   // above it: a tool name, a command) are read as a command or a sentence and
@@ -633,6 +642,12 @@ PromptInfo? _arrowMenu(
     replies: (reason, cut) => _arrowReplies(texts, selected, reason, cut),
   );
 }
+
+/// A question sentence inside prose: after a start or a `.`, `:` or `!`.
+final _proseQuestion = RegExp(r'(?:^|[.:!]\s+)([A-Z][^.?!:]*\?)');
+
+/// A row of prose: it holds or ends a sentence.
+final _sentence = RegExp(r'[.?!](?:\s|$)');
 
 /// One reply per row of an arrow menu: up/down from the [selected] row, then enter.
 List<QuickReply> _arrowReplies(List<String> texts, int selected, String? reason, bool cut) => [

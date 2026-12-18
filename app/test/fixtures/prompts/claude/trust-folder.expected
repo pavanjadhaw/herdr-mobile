@@ -1,11 +1,7 @@
 question:
-  Accessing workspace:
+  Is this a project you created or one you trust?
 subject:
   /home/me/src/new-project
-  Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, tak…
-  folder first.
-  Claude Code'll be able to read, edit, and execute files here.
-  Files here can run code and change settings without asking. Security guide
 replies:
   No, exit | keys: enter | confirm: no
   Yes, I trust this folder | keys: down enter | confirm: standing permission
