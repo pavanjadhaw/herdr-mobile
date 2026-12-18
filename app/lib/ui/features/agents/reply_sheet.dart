@@ -710,7 +710,7 @@ class _SheetPreviewState extends State<_SheetPreview> {
         ..add(
           TextSpan(
             text: text.substring(l.start, l.end),
-            style: const TextStyle(decoration: TextDecoration.underline),
+            style: style.copyWith(decoration: TextDecoration.underline),
             recognizer: tap,
           ),
         );
