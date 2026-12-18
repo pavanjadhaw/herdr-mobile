@@ -158,7 +158,9 @@ phone's debug build and hot reload (`r`) after each UI change, so the owner
 sees it as it lands; `adb install -r` a fresh debug APK only when the phone's
 build can't take the reload (native change, no debug build). Never `flutter
 run` (it can uninstall and wipe the saved machines). Why: the owner asked,
-2026-12-17, after waiting on changes that only existed in the tree.
+2026-12-17, after waiting on changes that only existed in the tree. Install
+on the S23 as soon as the branch builds, never after CI: CI only gates the
+merge. Why: the owner, 2026-12-18 ("dont wait for ci, just install").
 
 ## Commits
 
