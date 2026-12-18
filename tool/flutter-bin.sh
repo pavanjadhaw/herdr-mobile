@@ -64,7 +64,7 @@ for pattern in "$HOME/.cache/flutter-*/bin" "$HOME/fvm/versions/*/bin" "$HOME/.p
     [ -n "$d" ] && candidates+=("$d")
   done < <(compgen -G "$pattern" | sort -rV || true)
 done
-candidates+=("$HOME/fvm/default/bin" "$HOME/flutter/bin" "$HOME/development/flutter/bin" "/opt/flutter/bin" "/usr/local/flutter/bin")
+candidates+=("$HOME/fvm/default/bin" "$HOME/flutter/bin" "$HOME/development/flutter/bin" "$HOME/opt/flutter/bin" "/opt/flutter/bin" "/usr/local/flutter/bin")
 
 for bin in "${candidates[@]}"; do
   [ -x "$bin/flutter" ] || continue

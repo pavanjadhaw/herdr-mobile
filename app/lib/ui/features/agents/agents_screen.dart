@@ -510,7 +510,11 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                           record: g.group.base,
                           machine: g.group.machine,
                           count: g.group.count,
-                          waiting: g.group.lanes.where((l) => l.state == 'waiting').length,
+                          running: g.group.running,
+                          queued: [
+                            for (final l in g.group.lanes)
+                              if (l.state == 'waiting') l,
+                          ],
                           handedOff: g.group.handedOff.length,
                           expanded: g.expanded,
                           onToggle: () => _toggleGroup(g.group.key),

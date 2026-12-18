@@ -205,7 +205,12 @@ void main() {
       h.transports['b']!.failure = const HerdrTransportException('no herdr socket at /s');
       h.transports['b']!.onHostCall = (service, method, args) async => {'running': false, 'socket': '/s'};
       h.fleet.connections.last.reconnect();
-      await pumpEventQueue(times: 100);
+      // The probe is real async work: wait for it (wall clock, wide), not a
+      // count of event-queue turns, which a loaded runner outlasts.
+      final end = DateTime.now().add(const Duration(seconds: 20));
+      while (!(AgentsOverview.of(h.fleet).troubled.singleOrNull?.muxDown ?? false) && DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
 
       final troubled = AgentsOverview.of(h.fleet).troubled.single;
       expect(troubled.label, 'm-b');
@@ -848,6 +853,41 @@ void main() {
       expect([for (final l in e.whereType<WorkGroupLine>().single.group.lanes) '${l.id}:${l.state}'], ['3:waiting']);
       // Rows run on inside the group; its last row, last in the section, closes both.
       expect([for (final l in e.whereType<AgentLine>()) l.last], [true, true, true, true]);
+    });
+
+    test('one row per lane saying its state, and the header counts running lanes', () {
+      WorkRecord stated(String slug, String phase, String state) => rec(
+        slug,
+        extra: {
+          'lane': {
+            'parent': 'base',
+            'change': 'export',
+            'phases': [phase],
+            'name': '$phase. Unit: $slug',
+            'state': state,
+          },
+        },
+      );
+      final l1 = stated('l1', '1', 'reviewing'), l2 = stated('l2', '2', 'merged');
+      final layout = boardLayout(
+        [
+          // The implementer's tab and the reviewer's, both open on lane 1.
+          row('impl', AgentStatus.idle, work: l1),
+          row('rev', AgentStatus.working, work: l1),
+          row('b', AgentStatus.idle, work: base),
+        ],
+        const [],
+        attention,
+        now: noon,
+        records: {
+          m.profile.id: [base, l1, l2],
+        },
+      );
+      final e = boardEntries(layout);
+      final g = e.whereType<WorkGroupLine>().single.group;
+      expect(e.map(lineOf), ['h:working', 'g:base:2', 'rev=Unit: l1 · reviewing', 'b=pane b']);
+      expect(g.running, 1, reason: 'reviewing is at work, merged is not');
+      expect([for (final l in g.lanes) '${l.id}:${l.state}'], ['2:merged', '3:waiting']);
     });
 
     test('the header opens the loudest session', () {

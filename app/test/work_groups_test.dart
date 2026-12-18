@@ -131,6 +131,59 @@ void main() {
     );
   });
 
+  test('a waiting phase says what it waits for: its marker, else the phase above', () {
+    Map<String, Object?> ph(String id, {bool done = false, List<String>? after}) => {
+      ..._phase(id, done: done),
+      'name': '$id. P$id',
+      'after': ?after,
+    };
+    final base = _rec(
+      'base',
+      extra: {
+        'lanes': 'on',
+        'phases': [
+          ph('1', done: true), // finished without a lane: done
+          ph('2', after: []), // (after none), its lane is running
+          ph('3'), // no marker: waits for 2
+          ph('4', after: ['1', '2', '3']),
+          ph('5', after: ['2', '3', '4']),
+        ],
+      },
+    );
+    final lanes = workLanesOf([base, _lane('l2', '2', state: 'reviewing')], base);
+    expect(
+      [for (final l in lanes) '${l.id} ${l.state} ${l.waits.join(', ')}'.trim()],
+      ['1 done', '2 reviewing', '3 waiting 2. P2', '4 waiting 2. P2, 3. P3', '5 waiting 2. P2, 3. P3, 4. P4'],
+    );
+    expect(
+      [for (final l in lanes) l.state == 'waiting' ? laneWaitWord(l.waits) : ''],
+      ['', '', 'after P2', 'after P2, P3', 'after 3 phases'],
+    );
+    expect(laneWaitWord(const []), 'waiting');
+  });
+
+  test('every record on a lanes change finds the base', () {
+    final base = _rec(
+      'base',
+      extra: {
+        'lanes': 'on',
+        'repo': 'web',
+        'openspec': ['add-x'],
+      },
+    );
+    final lane = _lane('l1', '1');
+    Map<String, Object?> on(String repo) => {
+      'repo': repo,
+      'openspec': ['add-x'],
+    };
+    final linked = _rec('linked', extra: on('web'));
+    final elsewhere = _rec('elsewhere', extra: on('api'));
+    final all = [base, lane, linked, elsewhere];
+    expect([for (final r in all) laneBaseOf(all, r)?.slug], ['base', 'base', 'base', null]);
+    expect(laneBaseOf([lane], lane), isNull, reason: 'the parent is not on this machine');
+    expect(laneBaseOf(all, _rec('plain')), isNull);
+  });
+
   test('shared leading words are cut, never the whole name', () {
     expect(sharedLead(['Unit: a', 'Unit b']), 1);
     expect(sharedLead(['Add export: csv', 'Add export: pdf']), 2);
