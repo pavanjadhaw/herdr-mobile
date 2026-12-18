@@ -16,6 +16,7 @@ import 'package:herdr_mobile/ui/features/work/work_views.dart';
 import 'package:herdr_mobile/ui/shell/home_shell.dart';
 import 'package:provider/provider.dart';
 
+import 'support/shot.dart' show loadAppFonts;
 import 'ui/ui_harness.dart';
 
 WorkRecord _rec(
@@ -275,9 +276,45 @@ void main() {
     }
   });
 
+  test('running drops a leading cd, done comes from the merge, else done_at', () {
+    WorkRecord rec(Map<String, Object?> j) => WorkRecord.tryParse({'slug': 's', 'worktree': '/w', ...j})!;
+    final cmds = rec({
+      'activity': {
+        'master': {
+          'commands': [
+            {'state': 'running', 'text': 'cd "/c/my dir" && flutter test'},
+            {'state': 'running', 'text': 'cd /x', 'description': 'Change folder'},
+          ],
+        },
+      },
+    });
+    expect(cmds.running, ['flutter test', 'Change folder']);
+    expect(rec({'done_at': '2026-12-17T21:37:23+0000'}).doneAt, DateTime.utc(2026, 12, 17, 21, 37, 23));
+    expect(
+      rec({
+        'done_at': '2026-12-17T21:37:23+0000',
+        'pr': {'number': 1, 'merged_at': '2026-12-16T10:00:00Z'},
+      }).doneAt,
+      DateTime.utc(2026, 12, 16, 10),
+    );
+  });
+
   test('a PR never looked up says so, not that it has no checks', () {
     expect(ciWord(WorkPr.tryParse({'number': 26})!), 'not checked');
     expect(ciWord(WorkPr.tryParse({'number': 26, 'state': 'open', 'ci': 'none'})!), 'no checks');
+  });
+
+  test('a PR in review says what it waits on, a red or draft PR never waits for review', () {
+    String w(Map<String, Object?> j) => reviewWord(WorkPr.tryParse({'number': 1, 'state': 'open', ...j})!);
+    expect(w({'ci': 'pass'}), 'Waiting for review');
+    expect(w({'ci': 'pass', 'review': 'approved'}), 'Approved, ready to merge');
+    expect(w({'ci': 'fail', 'review': 'approved'}), 'Approved, CI failed');
+    expect(w({'ci': 'pass', 'review': 'approved', 'conflict': true}), 'Approved, conflicts with its base');
+    expect(w({'ci': 'pass', 'review': 'approved', 'draft': true}), 'Approved, still a draft');
+    expect(w({'ci': 'pass', 'review': 'changes_requested'}), 'Changes requested');
+    expect(w({'ci': 'fail'}), 'CI failed');
+    expect(w({'ci': 'pass', 'conflict': true}), 'Conflicts with its base');
+    expect(w({'ci': 'pass', 'draft': true}), 'Draft, not ready for review');
   });
 
   test('records differ only by what is shown', () {
@@ -663,5 +700,58 @@ void main() {
     await pumpUi(tester, h);
     expect(find.byType(SheetScaffold), findsOneWidget);
     await teardownUi(tester, h);
+  });
+
+  group('ready PRs', () {
+    // The status line's fit is measured in the app's fonts: the test font's wide glyphs push the button past the cut.
+    setUpAll(loadAppFonts);
+    testWidgets('a PR ready for the person is two taps from the board: PRs ready, then Open PR on its row', (
+      tester,
+    ) async {
+      final h = await UiHarness.create([
+        (
+          profile: MachineProfile(id: 'a', label: 'rei', host: 'a.example', username: 'dev'),
+          snapshot: snapshotWith([(id: 'w1:p1', ws: 'w1', agent: 'claude', status: 'working')]),
+        ),
+      ]);
+      Map<String, Object?> rec(String slug, String status, Map<String, Object?> pr, [Map<String, Object?>? extra]) => {
+        'slug': slug,
+        'title': 'Work $slug',
+        'status': status,
+        'worktree': '/w/$slug',
+        'pr': {'number': slug.hashCode % 900 + 10, 'url': 'https://github.com/o/r/pull/$slug', 'state': 'open', ...pr},
+        ...?extra,
+      };
+      const green = {'ci': 'pass'};
+      h.transports['a']!.onHostCall = (svc, method, args) async => {
+        'records': [
+          rec('idle1', 'idle', {'ci': 'running'}),
+          rec('ready', 'active', green),
+          rec('parked', 'parked', green),
+          rec('draft', 'active', {...green, 'draft': true}),
+          rec('conflict', 'active', {...green, 'conflict': true}),
+          rec('over', 'done', green),
+          rec('asks', 'blocked', green),
+          rec('lane', 'active', green, {
+            'lane': {'parent': 'ready', 'state': 'running'},
+          }),
+          // The same PR read through a hub record counts once.
+          {...rec('ready', 'active', green), 'slug': 'hub--ready'},
+        ],
+      };
+      h.fleet.work.refresh();
+      await pumpUi(tester, h);
+
+      expect(find.text('2 PRs ready'), findsOneWidget);
+      await tester.tap(find.text('2 PRs ready'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkScreen), findsOneWidget);
+      expect(find.text('Ready for you'), findsOneWidget);
+      expect(find.text('Open PR'), findsNWidgets(2), reason: 'ready and parked, once each, out of their machine list');
+      final titles = [for (final t in tester.widgetList<Text>(find.textContaining(RegExp(r'^Work [a-z]')))) t.data];
+      expect(titles.first, 'Work ready', reason: 'ready PRs come first');
+      expect(titles.last, isNot(anyOf('Work ready', 'Work parked')));
+      await teardownUi(tester, h);
+    });
   });
 }

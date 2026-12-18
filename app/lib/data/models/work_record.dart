@@ -52,6 +52,21 @@ class WorkPr {
   final String review;
   final bool conflict;
   final DateTime? checkedAt;
+
+  /// Waits on the person: open, CI passing, not a draft, no conflict (the
+  /// desktop Board's Review column, what `work needs` lists as ready).
+  bool get ready => state.toLowerCase() == 'open' && ci == 'pass' && !draft && !conflict;
+}
+
+/// The work whose PR is ready for the person ([WorkPr.ready]), parents only
+/// and once per PR (a hub record is read on two machines).
+List<WorkRecord> readyForReview(Iterable<WorkRecord> records) {
+  final seen = <String>{};
+  return [
+    for (final r in records)
+      if (r.prReady && r.laneParent == null)
+        if (seen.add(r.pr!.url ?? '${r.slug}#${r.pr!.number}')) r,
+  ];
 }
 
 /// One task of a phase: `checked` in `tasks.md`, and `verified` when its
@@ -250,6 +265,10 @@ class WorkRecord {
         p.done == p.total;
   }
 
+  /// Its PR waits on the person ([WorkPr.ready]). Done work is over whatever
+  /// its PR, and blocked work needs them first (Needs you, as the desktop Board).
+  bool get prReady => status != 'done' && status != 'blocked' && (pr?.ready ?? false);
+
   String get next => _plain(_json['next']) ?? '';
   String get repo => _text(_json['repo']) ?? '';
   String get branch => _text(_json['branch']) ?? '';
@@ -354,12 +373,20 @@ class WorkRecord {
         if (_text(c) != null) c as String,
   ];
 
-  /// What the main session is running now (a command's description or text).
+  /// What the main session is running now (a command's description, else its
+  /// text without a leading `cd <dir> &&`, as the desktop's Running now).
   List<String> get running => [
     if (_json['activity'] case {'master': {'commands': final List cs}})
       for (final c in cs)
-        if (c is Map && c['state'] == 'running') _text(c['description']) ?? _text(c['text']) ?? '',
+        if (c is Map && c['state'] == 'running')
+          _text(c['description']) ?? _text(c['text'])?.replaceFirst(_leadingCd, '') ?? '',
   ];
+
+  static final _leadingCd = RegExp(r'''^\s*cd\s+("[^"]*"|'[^']*'|\S+)\s*&&\s*''');
+
+  /// When the work finished: its PR's merge, else the record's `done_at`.
+  DateTime? get doneAt =>
+      _time(_json['pr'] is Map ? (_json['pr'] as Map)['merged_at'] : null) ?? _time(_json['done_at']);
 
   /// Subagents running now: `state: running`, as the desktop's Running now
   /// counts them (the feed carries only running ones since denkit's feed cut).

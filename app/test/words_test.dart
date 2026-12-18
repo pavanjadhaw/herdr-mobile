@@ -5,6 +5,15 @@ import 'package:herdr_mobile/data/words/plural.dart';
 import 'package:herdr_mobile/data/words/where_line.dart';
 
 void main() {
+  test('a day word: today (also a later day), yesterday, weekday, then the date', () {
+    final now = DateTime(2026, 12, 18, 9); // a Friday
+    expect(formatDay(DateTime(2026, 12, 18, 1), now), 'today');
+    expect(formatDay(DateTime(2026, 12, 19, 1), now), 'today');
+    expect(formatDay(DateTime(2026, 12, 17, 23), now), 'yesterday');
+    expect(formatDay(DateTime(2026, 12, 12, 9), now), 'Sat');
+    expect(formatDay(DateTime(2026, 12, 11, 9), now), '11 Dec');
+  });
+
   group('counts', () {
     test('one, many and none agree with the number', () {
       expect(countOf(1, 'subagent'), '1 subagent');
