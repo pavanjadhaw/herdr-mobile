@@ -360,6 +360,13 @@ void main() {
     expect(recs[2].phases, isEmpty);
   });
 
+  test('records read long ago say as of when, fresh ones say nothing', () {
+    final now = DateTime(2026, 12, 18, 3);
+    expect(asOfWord(now.subtract(const Duration(minutes: 1)), now), isNull);
+    expect(asOfWord(now.subtract(const Duration(minutes: 12)), now), 'as of 12m ago');
+    expect(asOfWord(null, now), isNull, reason: 'never read: there is no line to mark');
+  });
+
   group('the fleet', () {
     late UiHarness h;
 
