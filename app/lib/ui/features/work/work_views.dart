@@ -706,7 +706,7 @@ class _PhaseRow extends StatelessWidget {
         : asks
         ? 'needs you'
         : stopped
-        ? 'session ${session!.name}'
+        ? 'stopped'
         : (l.state == 'waiting' ? laneWaitWord(l.waits) : l.state);
     final wordInk = l == null
         ? null
