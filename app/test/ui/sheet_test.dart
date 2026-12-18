@@ -243,4 +243,44 @@ void main() {
       expect(_isOpen(), isFalse);
     });
   });
+
+  // The docked ask paints its card with Ds.ask (dark ink on amber); a sheet it
+  // opens sits on the app's own surface, so its ink must be the app's too.
+  // Before, the reply sheet opened from the dock drew dark ink on the dark
+  // sheet (seen on the S23).
+  testWidgets('a sheet opened from a themed surface takes the app palette', (tester) async {
+    late Ds inSheet;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Builder(
+          builder: (outer) => Theme(
+            data: Theme.of(outer).copyWith(extensions: const [Ds.ask]),
+            child: Builder(
+              builder: (context) => GestureDetector(
+                onTap: () => showAppSheet<void>(
+                  context,
+                  builder: (_) => SheetScaffold(
+                    title: 'Reply',
+                    kind: SheetKind.message,
+                    child: Builder(
+                      builder: (inside) {
+                        inSheet = inside.ds;
+                        return const SizedBox(height: 100);
+                      },
+                    ),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(inSheet.text, AppTheme.dark().extension<Ds>()!.text);
+    expect(inSheet.text, isNot(Ds.ask.text));
+  });
 }

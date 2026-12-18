@@ -1,0 +1,7 @@
+question:
+  Is this a project you created or one you trust?
+subject:
+  /home/me/src/new-project
+replies:
+  No, exit | keys: enter | confirm: no
+  Yes, I trust this folder | keys: down enter | confirm: standing permission

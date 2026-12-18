@@ -376,6 +376,13 @@ Pick a mode?
 
 const _negatives = <String, String>{
   'empty': '',
+  // The trust dialog's looser rule needs a dialog hint, not the composer's.
+  'a two-line draft in the composer': '''
+I updated the parser.
+❯ also check the folder
+  and the other one
+  ⏵⏵ bypass permissions on (shift+tab to cycle)
+''',
   'only blank rows': '\n   \n\n',
   'shell prompt': 'user@host:~/proj\$ ',
   'a README list that scrolled past': '''

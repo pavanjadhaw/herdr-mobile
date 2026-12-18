@@ -60,8 +60,12 @@ PromptInfo? detectPrompt(List<String> rows) {
     footer++;
   }
   final body = lines.sublist(0, end);
+  final confirmHint = lines.skip(end).any(_confirmHint.hasMatch);
 
-  return _numberedMenu(body, scrolled) ?? _markerMenu(body, scrolled) ?? _inlineYesNo(body) ?? _enterToContinue(lines);
+  return _numberedMenu(body, scrolled) ??
+      _markerMenu(body, scrolled, confirmHint: confirmHint) ??
+      _inlineYesNo(body) ??
+      _enterToContinue(lines);
 }
 
 /// A terminal row as shown in a preview: side bars of a box removed,
@@ -183,6 +187,10 @@ final _footer = RegExp(
   r'shortcuts|press enter|arrow keys|to select|to cancel|to confirm|to exit)',
   caseSensitive: false,
 );
+
+/// A dialog's own key help under a menu ("enter to confirm · esc to cancel"),
+/// never the composer's ("? for shortcuts", "shift+tab to cycle").
+final _confirmHint = RegExp(r'\benter to (?:confirm|select)\b', caseSensitive: false);
 
 bool _isFooter(String line) => line.length <= 140 && !_numbered.hasMatch(line) && _footer.hasMatch(line);
 
@@ -534,12 +542,13 @@ bool _isQuestionRow(String line) {
   return t.endsWith('?') || t.endsWith(':');
 }
 
-PromptInfo? _markerMenu(List<String> body, bool scrolled) => _radioMenu(body, scrolled) ?? _pointerMenu(body, scrolled);
+PromptInfo? _markerMenu(List<String> body, bool scrolled, {required bool confirmHint}) =>
+    _radioMenu(body, scrolled) ?? _pointerMenu(body, scrolled, confirmHint: confirmHint);
 
 /// Short enough to be a choice rather than prose.
 bool _choiceLength(String line) => line.trim().length <= 60;
 
-PromptInfo? _pointerMenu(List<String> body, bool scrolled) {
+PromptInfo? _pointerMenu(List<String> body, bool scrolled, {required bool confirmHint}) {
   // The pointed row is within the last few rows; its siblings share its
   // text column and run to the very end.
   for (var p = body.length - 1; p >= 0 && p >= body.length - _maxReplies; p--) {
@@ -560,7 +569,12 @@ PromptInfo? _pointerMenu(List<String> body, bool scrolled) {
       start--;
     }
     final texts = [for (var i = start; i < body.length; i++) i == p ? m[3]!.trim() : body[i].trim()];
-    return _arrowMenu(body, start, texts, p - start, scrolled);
+    // Claude Code's folder-trust dialog has prose, not a question, above its
+    // unnumbered choices; its `enter to confirm` hint under a `❯` still makes
+    // it a menu (a multi-line draft in the composer has neither). A numbered
+    // row belongs to [_numberedMenu], which already judged it.
+    final loose = confirmHint && _strongPointer.hasMatch(m[2]!) && !_numbered.hasMatch(body[p]);
+    return _arrowMenu(body, start, texts, p - start, scrolled, loose: loose);
   }
   return null;
 }
@@ -586,9 +600,37 @@ PromptInfo? _radioMenu(List<String> body, bool scrolled) {
 
 /// A menu answered with up/down to the wanted row, then enter. Needs a
 /// question row right above it.
-PromptInfo? _arrowMenu(List<String> body, int start, List<String> texts, int selected, bool scrolled) {
+PromptInfo? _arrowMenu(
+  List<String> body,
+  int start,
+  List<String> texts,
+  int selected,
+  bool scrolled, {
+  bool loose = false,
+}) {
   if (texts.length < 2 || texts.length > _maxReplies) return null;
-  if (start == 0 || !_isQuestionRow(body[start - 1])) return null;
+  if (start == 0 || !_isQuestionRow(body[start - 1])) {
+    if (!loose) return null;
+    // [loose]: the nearest question-like row above, and what is said between
+    // it and the choices (the folder, the warning) as the subject.
+    final q = _questionRowAbove(body.sublist(0, start)) ?? start - 1;
+    final block = body.sublist(q + 1, start);
+    final p = _promptOf(
+      body: body,
+      q: q,
+      block: block,
+      scrolled: scrolled,
+      replies: (reason, cut) => _arrowReplies(texts, selected, reason, cut),
+    );
+    // The prose's own question ("Is this a project you created or one you
+    // trust?") asks better than its heading ("Accessing workspace:"), and the
+    // rows before the prose (the folder) are what it asks about; the rest is
+    // boilerplate the card would bury the folder in. Risk was judged on it all.
+    final asked = _proseQuestion.firstMatch(block.map((r) => r.trim()).join(' '));
+    final about = block.takeWhile((r) => !_sentence.hasMatch(r.trim())).toList();
+    if (asked == null || about.isEmpty) return p;
+    return PromptInfo(question: _cap(asked[1]!, _questionMax), subject: _subjectText(about), replies: p.replies);
+  }
   // The question and what it is about (rows under a header, else the row
   // above it: a tool name, a command) are read as a command or a sentence and
   // shown; each option is judged on its own text.
@@ -597,18 +639,27 @@ PromptInfo? _arrowMenu(List<String> body, int start, List<String> texts, int sel
     q: start - 1,
     block: _subjectAbove(body, start - 1),
     scrolled: scrolled,
-    replies: (reason, cut) => [
-      for (var k = 0; k < texts.length; k++)
-        _quickReply(
-          label: _shortLabel(texts[k]),
-          keys: [...List.filled((k - selected).abs(), k > selected ? 'down' : 'up'), 'enter'],
-          optionText: texts[k],
-          scopeRisk: reason,
-          cutRisk: cut ? longCommand : null,
-        ),
-    ],
+    replies: (reason, cut) => _arrowReplies(texts, selected, reason, cut),
   );
 }
+
+/// A question sentence inside prose: after a start or a `.`, `:` or `!`.
+final _proseQuestion = RegExp(r'(?:^|[.:!]\s+)([A-Z][^.?!:]*\?)');
+
+/// A row of prose: it holds or ends a sentence.
+final _sentence = RegExp(r'[.?!](?:\s|$)');
+
+/// One reply per row of an arrow menu: up/down from the [selected] row, then enter.
+List<QuickReply> _arrowReplies(List<String> texts, int selected, String? reason, bool cut) => [
+  for (var k = 0; k < texts.length; k++)
+    _quickReply(
+      label: _shortLabel(texts[k]),
+      keys: [...List.filled((k - selected).abs(), k > selected ? 'down' : 'up'), 'enter'],
+      optionText: texts[k],
+      scopeRisk: reason,
+      cutRisk: cut ? longCommand : null,
+    ),
+];
 
 // ------------------------------------------------------------ inline prompts
 

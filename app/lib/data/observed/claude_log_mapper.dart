@@ -257,6 +257,10 @@ class ClaudeLogMapper implements SessionLogMapper {
     if (a['commandMode'] == 'task-notification' || prompt.trimLeft().startsWith('<task-notification>')) {
       return _taskNotification(prompt.trimLeft(), parseStamp(a), wakes: false);
     }
+    // hc's notice that a terminal it runs changed state (`<hc>t47 is blocked
+    // (permission). See: hc read t47</hc>`), typed for the agent by hc: the
+    // person never wrote it, and the agent's own reply says what it did.
+    if (prompt.trimLeft().startsWith('<hc>')) return const [];
     _turnEnded = false;
     return [..._userClears(), messageUpsert(MessageRole.user, _messageKey(key, prompt), prompt)];
   }
