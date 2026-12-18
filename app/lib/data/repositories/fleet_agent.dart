@@ -12,6 +12,7 @@ class FleetAgent {
     this.sessionName,
     this.lastActive,
     this.work,
+    this.model,
   });
 
   final MachineConnection machine;
@@ -28,6 +29,10 @@ class FleetAgent {
 
   /// The work record of the worktree the pane is in (`WorkRecords`), or null.
   final WorkRecord? work;
+
+  /// The model its agent's session uses here (`claude-opus-5-5`), as the
+  /// machine read it (`WorkRecords.modelFor`), or null when not known.
+  final String? model;
 
   /// Stale when its machine is not currently online.
   bool get stale => !machine.isLive;

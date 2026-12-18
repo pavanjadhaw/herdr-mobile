@@ -754,4 +754,44 @@ void main() {
       await teardownUi(tester, h);
     });
   });
+  test('models: a folder\'s own session model, Cursor\'s setting, never a guess for another folder', () {
+    final m = WorkModels.parse({
+      'claude': {'/w/app/': 'claude-opus-5-5', '/w/bad': 7},
+      'codex': {'/w/cx': 'gpt-6.2-sol'},
+      'cursor': 'grok-4.7-low-fast',
+    });
+    expect(m.of('claude', '/w/app'), 'claude-opus-5-5');
+    expect(m.of('claude', '/w/other'), isNull);
+    expect(m.of('claude', '/w/bad'), isNull);
+    expect(m.of('codex', '/w/cx'), 'gpt-6.2-sol');
+    expect(m.of('cursor', '/anywhere'), 'grok-4.7-low-fast');
+    expect(m.of('omp', '/w/app'), isNull);
+    expect(WorkModels.parse(null), const WorkModels(), reason: 'a helper from before models');
+  });
+
+  testWidgets('a board row says the model its agent\'s session uses after the agent', (tester) async {
+    final h = await UiHarness.create([
+      (
+        profile: MachineProfile(id: 'a', label: 'rei', host: 'a.example', username: 'dev'),
+        snapshot: snapshotWith([
+          (id: 'w1:p1', ws: 'w1', agent: 'claude', status: 'working'),
+          (id: 'w1:p2', ws: 'w1', agent: 'claude', status: 'idle'),
+        ], cwd: (p) => p == 'w1:p1' ? '/home/dev/src/app' : '/home/dev/src/other'),
+      ),
+    ]);
+    h.transports['a']!.onHostCall = (svc, method, args) async => {
+      'records': const [],
+      'models': {
+        'claude': {'/home/dev/src/app': 'claude-opus-5-5'},
+      },
+    };
+    h.fleet.work.refresh();
+    await pumpUi(tester, h);
+    expect(
+      find.textContaining('Claude Code · Opus 5.5'),
+      findsOneWidget,
+      reason: 'only the folder whose session said so',
+    );
+    await teardownUi(tester, h);
+  });
 }

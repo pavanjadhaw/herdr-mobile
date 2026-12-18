@@ -11,9 +11,12 @@ import 'machine_connection.dart';
 /// What one machine's `work feed` last said.
 @immutable
 class MachineWork {
-  const MachineWork({required this.records, required this.readAt});
+  const MachineWork({required this.records, required this.readAt, this.models = const WorkModels()});
 
   final List<WorkRecord> records;
+
+  /// Which model each folder's agent session uses ([WorkModels]).
+  final WorkModels models;
 
   /// When the phone got them.
   final DateTime readAt;
@@ -68,6 +71,9 @@ class WorkRecords extends ChangeNotifier {
     return read == null ? null : workRecordFor(read.records, cwd, paneId: paneId, slug: slug);
   }
 
+  /// The model id the [kind] agent in [cwd] on [machineId] uses, or null.
+  String? modelFor(String machineId, String? kind, String? cwd) => _read[machineId]?.models.of(kind, cwd);
+
   /// Reads every machine again now, one that could not answer included (its
   /// helper or `work` may have been updated): pull to refresh.
   void refresh() {
@@ -118,11 +124,11 @@ class WorkRecords extends ChangeNotifier {
     _inFlight.add(id);
     _asked[id] = _clock();
     try {
-      final records = await m.work.feed();
+      final (records, models) = await m.work.feed();
       if (_disposed) return;
       final before = _read[id];
-      _read[id] = MachineWork(records: records, readAt: _clock());
-      if (before == null || !listEquals(before.records, records)) notifyListeners();
+      _read[id] = MachineWork(records: records, models: models, readAt: _clock());
+      if (before == null || !listEquals(before.records, records) || before.models != models) notifyListeners();
     } on HostUnsupported {
       if (gen == _gen) {
         _unsupported.add(id);

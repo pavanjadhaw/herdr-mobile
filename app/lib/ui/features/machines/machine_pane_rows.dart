@@ -114,6 +114,11 @@ class MachinePaneRow extends StatelessWidget {
     final work = context.read<FleetRepository?>()?.work.recordFor(machine.profile.id, pane.cwd);
     final status = FleetAgent.statusOf(pane, work);
     final name = agentLabelOf(pane);
+    final model = context.read<FleetRepository?>()?.work.modelFor(
+      machine.profile.id,
+      FleetAgent.kindOf(pane),
+      pane.cwd,
+    );
     final title = pane.title.isNotEmpty ? pane.title : name;
     final restoreError = pane.restoreError;
     // A pane herdr could not bring back says why; the tap still opens the
@@ -125,6 +130,7 @@ class MachinePaneRow extends StatelessWidget {
         // as the folder.
         : [
             whereLine(agent: agent != null ? name : null, title: title),
+            if (agent != null && model != null) modelName(model),
             ?tabLabel,
             whereLine(folder: folder, title: title),
           ].where((s) => s.isNotEmpty).join(' · ');
