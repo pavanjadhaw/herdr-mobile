@@ -335,6 +335,10 @@ class WorkRecord {
   /// When the record last changed, as `work` writes it; compares as text.
   String get updated => _text(_json['updated']) ?? '';
 
+  /// Its worktree is on the machine that sent it (a hub synced to two
+  /// machines sends the record from both; this copy is the one to trust).
+  bool get here => _json['here'] == true;
+
   /// The handoff rule: `auto` at a phase end or past [handoffTokens].
   String get handoffPolicy => _text(_json['handoff_policy']) ?? '';
   int? get handoffTokens => (_json['handoff_tokens'] as num?)?.toInt();

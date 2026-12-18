@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../data/models/herdr_models.dart';
 import '../../../data/models/pane_preview.dart';
 import '../../../data/repositories/agent_screens.dart';
+import '../../../data/repositories/attention_set.dart' show WaitingRecord;
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/agent_session.dart' show Preconnect;
 import '../../../data/repositories/pane_previews.dart';
@@ -707,6 +709,28 @@ class AgentCompactRow extends StatelessWidget {
     );
     // The ledger reads down without rules between rows.
     return row;
+  }
+}
+
+/// Work in Needs you that waits with no session to answer in
+/// ([WaitingRecord]): its title, its question, where it is, and its work
+/// line. No Reply (no agent would read it): a tap opens the work's sheet.
+class WaitingRecordRow extends StatelessWidget {
+  const WaitingRecordRow({super.key, required this.waiting});
+
+  final WaitingRecord waiting;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = waiting.record;
+    final where = 'no session · ${waiting.machine.profile.label}';
+    return ListRow(
+      title: r.title.isEmpty ? r.slug : r.title,
+      subtitle: where,
+      subtitle2: waiting.question.isEmpty ? null : waiting.question,
+      below: WorkLine(record: r, machine: waiting.machine, showNow: false),
+      onTap: () => unawaited(showWorkSheet(context, waiting.machine, r.slug)),
+    );
   }
 }
 
