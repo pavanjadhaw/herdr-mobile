@@ -157,7 +157,7 @@ void main() {
     final ys = [for (final text in order) y(text)];
     expect(ys, orderedEquals([...ys]..sort()), reason: 'longest waiting first, then each section, as the board');
     // Each row says which feature it is, as on the board.
-    expect(_inSheet(find.text('w1 · Claude Code')), findsNWidgets(4));
+    expect(_inSheet(find.text('w1 · claude')), findsNWidgets(4));
 
     // The agent in front is marked and does nothing.
     final here = _inSheet(find.text('Here'));

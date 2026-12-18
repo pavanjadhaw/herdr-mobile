@@ -33,3 +33,10 @@ String modelName(String id) {
   if (_grokModelId.firstMatch(id) case final m?) return 'Grok ${m[1]}';
   return id;
 }
+
+/// An agent and the model its session uses, as rows and the Work sheet say
+/// them: `claude · opus 5.5`, `codex · gpt-6.3-astra`, the agent's key alone
+/// when the model is not known. Lower case by the owner's choice (desktop
+/// b47b90b), unlike [agentName]'s words.
+String agentModelWords(String kind, String? model) =>
+    [kind.toLowerCase(), if (model != null) modelName(model).toLowerCase()].join(' · ');

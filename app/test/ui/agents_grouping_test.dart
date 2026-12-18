@@ -83,9 +83,9 @@ void main() {
       addTearDown(several.dispose);
 
       final solo = AgentsOverview.of(one.fleet).agents.single;
-      expect(solo.subtitle, 'payments-api · Claude Code');
+      expect(solo.subtitle, 'payments-api · claude');
       final multi = AgentsOverview.of(several.fleet).agents.single;
-      expect(multi.subtitle, 'a › m-a · payments-api · Claude Code');
+      expect(multi.subtitle, 'a › m-a · payments-api · claude');
     });
 
     test('a pane with no title is named after its agent, which the line then omits', () async {
@@ -969,8 +969,8 @@ void main() {
         ).map(lineOf).firstWhere((x) => x.startsWith('impl='));
       }
 
-      expect(line({'state': 'running', 'agent': 'codex', 'want': 'cursor'}), 'impl=Unit: l1 · Codex');
-      expect(line({'state': 'running', 'want': 'cursor'}), 'impl=Unit: l1 · Cursor');
+      expect(line({'state': 'running', 'agent': 'codex', 'want': 'cursor'}), 'impl=Unit: l1 · codex');
+      expect(line({'state': 'running', 'want': 'cursor'}), 'impl=Unit: l1 · cursor');
       expect(line({'state': 'running'}), 'impl=Unit: l1');
       expect(line({'state': 'merged', 'agent': 'claude'}), 'impl=Unit: l1 [merged]');
     });

@@ -221,7 +221,13 @@ AgentRowData agentRow(FleetAgent a, {required bool showMachine}) {
   if (pane.status == AgentStatus.idle && active != null && (since == null || !since.exact)) {
     since = StatusTime.exact(active);
   }
-  final subtitle = agentWhere(a.machine, pane.cwd, agent: kind, model: a.model, title: title, showMachine: showMachine);
+  final subtitle = agentWhere(
+    a.machine,
+    pane.cwd,
+    agent: agentModelWords(a.agentKind ?? kind, a.model),
+    title: title,
+    showMachine: showMachine,
+  );
   return (
     key: '${a.machine.profile.id}/${pane.id}',
     machine: a.machine,
@@ -264,7 +270,7 @@ String metaLine(FleetAgent a, {required String title, required String subtitle})
 /// title: `iki › rei · herdr-mobile · fix/login · omp`, the machine's place
 /// ([MachineProfile.place]) first when [showMachine] (the board spans several
 /// machines), then the repo, the branch checked out where it works, the agent
-/// kind and the [model] its session uses. Why (owner decisions): rows named only by task and agent could not be
+/// and the model its session uses (`agentModelWords`). Why (owner decisions): rows named only by task and agent could not be
 /// told apart when one repo runs several features, and with several machines
 /// every row says where it lives first (redesign 2026-12, board B).
 ///
@@ -279,7 +285,6 @@ String agentWhere(
   MachineConnection machine,
   String? cwd, {
   required String agent,
-  String? model,
   String? title,
   bool showMachine = false,
 }) {
@@ -288,14 +293,7 @@ String agentWhere(
   final branch = place == null ? null : machine.branchOf(place.checkoutPath);
   final checkout = branch ?? place?.checkoutName ?? '';
   final parts = <String>[];
-  // The model its session uses follows the agent (`Claude Code · Opus 5.5`).
-  for (final part in [
-    if (showMachine) machine.profile.place,
-    repo,
-    checkout,
-    agent,
-    if (model != null) modelName(model),
-  ]) {
+  for (final part in [if (showMachine) machine.profile.place, repo, checkout, agent]) {
     final p = part.trim();
     if (p.isEmpty || p == '/') continue;
     final low = p.toLowerCase();

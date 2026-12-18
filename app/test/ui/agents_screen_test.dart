@@ -149,8 +149,8 @@ void main() {
         await teardownUi(tester, h);
       }
 
-      await expectLine(['a'], 'main · Claude Code');
-      await expectLine(['a', 'b'], 'a › box-a · main · Claude Code');
+      await expectLine(['a'], 'main · claude');
+      await expectLine(['a', 'b'], 'a › box-a · main · claude');
     });
 
     testWidgets('120 agents in one section: counted in full, the list ends clear of the bottom edge', (tester) async {
@@ -235,8 +235,8 @@ void main() {
 
       await pumpUi(tester, h, height: _tall);
       expect(reads(), 1, reason: 'one repo with several checkouts: one read');
-      expect(find.descendant(of: _row('task 2'), matching: find.text('app · fix/login · Claude Code')), findsOneWidget);
-      expect(find.descendant(of: _row('task 1'), matching: find.text('app · main · Claude Code')), findsOneWidget);
+      expect(find.descendant(of: _row('task 2'), matching: find.text('app · fix/login · claude')), findsOneWidget);
+      expect(find.descendant(of: _row('task 1'), matching: find.text('app · main · claude')), findsOneWidget);
 
       for (final status in ['done', 'working', 'idle']) {
         transport.snapshot = repoSnapshot(panes(status));
@@ -253,9 +253,9 @@ void main() {
       final h = await UiHarness.create([(profile: _machine('a', 'studio'), snapshot: repoSnapshot(panes('working')))]);
       // No answer: the read fails and the rows keep their folders.
       await pumpUi(tester, h, height: _tall);
-      expect(find.descendant(of: _row('task 2'), matching: find.text('app · app-login · Claude Code')), findsOneWidget);
+      expect(find.descendant(of: _row('task 2'), matching: find.text('app · app-login · claude')), findsOneWidget);
       expect(
-        find.descendant(of: _row('task 1'), matching: find.text('app · Claude Code')),
+        find.descendant(of: _row('task 1'), matching: find.text('app · claude')),
         findsOneWidget,
         reason: 'the primary checkout\'s folder is the repo\'s own name',
       );
@@ -658,7 +658,7 @@ void main() {
       await pumpUi(tester, h, height: _tall);
 
       final label = tester.getSemantics(_body('Pick a strategy')).label;
-      for (final part in ['Pick a strategy', 'Needs you', 'Claude Code']) {
+      for (final part in ['Pick a strategy', 'Needs you', 'claude']) {
         expect(RegExp(RegExp.escape(part)).allMatches(label), hasLength(1), reason: '"$part" in: $label');
       }
       handle.dispose();
