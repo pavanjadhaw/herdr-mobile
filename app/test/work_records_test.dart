@@ -338,6 +338,28 @@ void main() {
     expect(r.subagents, 1);
   });
 
+  test('a record with phases_from shares the phases of the earlier record it names', () {
+    final phases = [
+      {
+        'id': '1',
+        'name': '1. Build',
+        'tasks': [
+          {'id': '1.1', 'text': 'Write it', 'checked': true},
+        ],
+      },
+    ];
+    final recs = parseWorkFeed([
+      {'slug': 'base', 'phases': phases},
+      {'slug': 'lane', 'phases': null, 'phases_from': 'base'},
+      {'slug': 'lost', 'phases': null, 'phases_from': 'nobody'},
+      'not a record',
+    ]);
+    expect(recs.map((r) => r.slug), ['base', 'lane', 'lost']);
+    expect(recs[1], isNot(recs[2]), reason: 'the lane got the phases');
+    expect(recs[1].phases.single.tasks.single.title, 'Write it');
+    expect(recs[2].phases, isEmpty);
+  });
+
   group('the fleet', () {
     late UiHarness h;
 
