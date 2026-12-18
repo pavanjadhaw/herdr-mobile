@@ -152,10 +152,10 @@ class WorkProgress {
       change: _text(j['change']),
       phase: _int(j['phase']),
       phases: _int(j['phases']),
-      phaseName: _text(j['phase_name']) ?? '',
+      phaseName: _plain(j['phase_name']) ?? '',
       done: _int(j['done']),
       total: _int(j['total']),
-      firstOpen: _text(j['first_open']),
+      firstOpen: _plain(j['first_open']),
       grid: marks,
     );
   }
@@ -212,8 +212,8 @@ class WorkRecord {
   final String _key;
 
   String get slug => _json['slug'] as String;
-  String get title => _text(_json['title']) ?? slug;
-  String get summary => _text(_json['summary']) ?? '';
+  String get title => _plain(_json['title']) ?? slug;
+  String get summary => _plain(_json['summary']) ?? '';
 
   /// `active`, `idle`, `blocked`, `review` or `done`.
   String get status => _text(_json['status']) ?? '';
@@ -250,7 +250,7 @@ class WorkRecord {
         p.done == p.total;
   }
 
-  String get next => _text(_json['next']) ?? '';
+  String get next => _plain(_json['next']) ?? '';
   String get repo => _text(_json['repo']) ?? '';
   String get branch => _text(_json['branch']) ?? '';
   String? get worktree => _text(_json['worktree']);
@@ -271,7 +271,7 @@ class WorkRecord {
         if (p is Map)
           WorkPhase(
             id: '${p['id'] ?? ''}',
-            name: _text(p['name']) ?? '',
+            name: _plain(p['name']) ?? '',
             after: p['after'] is List ? [for (final a in p['after'] as List) '$a'] : null,
             tasks: [
               if (p['tasks'] case final List ts)
@@ -279,7 +279,7 @@ class WorkRecord {
                   if (t is Map)
                     WorkTask(
                       id: '${t['id'] ?? ''}',
-                      text: _text(t['text']) ?? '',
+                      text: _plain(t['text']) ?? '',
                       checked: t['checked'] == true,
                       requiresVerification: t['verify'] == true || (t['verify'] == null && t['v'] == 'fail'),
                       verified: t['v'] == 'ok',
@@ -439,6 +439,11 @@ String phaseTitleOf(String name) {
 }
 
 String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
+
+// Markdown code spans in titles, next lines and task texts ("`work gc`") show as plain words: they are one-line
+// labels in one font. The desktop strips them the same way (host-bar/read.js plainText).
+final _codeSpan = RegExp(r'`+([^`]+?)`+');
+String? _plain(Object? v) => _text(v)?.replaceAllMapped(_codeSpan, (m) => m[1]!);
 int _int(Object? v) => v is num ? v.toInt() : 0;
 
 /// `2026-12-15T10:00:00+0000`, as `work` writes times.

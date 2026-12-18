@@ -211,6 +211,36 @@ void main() {
     );
   });
 
+  test('code spans show as plain words, as on the desktop', () {
+    final r = WorkRecord.tryParse({
+      'slug': 's',
+      'title': '`t`',
+      'next': 'see `work gc`',
+      'progress': {'phase_name': '1. `a`', 'first_open': '`f`'},
+      'phases': [
+        {
+          'id': '1',
+          'name': '1. `a`',
+          'tasks': [
+            {'id': '1.1', 'text': 'run `\$C/e2e/x` and ``y``'},
+          ],
+        },
+      ],
+    })!;
+    expect(
+      [
+        r.title,
+        r.next,
+        r.summary,
+        r.progress!.phaseName,
+        r.progress!.firstOpen,
+        r.phases[0].name,
+        r.phases[0].tasks[0].text,
+      ],
+      ['t', 'see work gc', '', '1. a', 'f', '1. a', r'run $C/e2e/x and y'],
+    );
+  });
+
   test('the task number appears once without cutting a longer number', () {
     expect(const WorkTask(id: '1.1', text: '1.1 Sign in').title, 'Sign in');
     expect(const WorkTask(id: '1.1', text: '1.10 seconds').title, '1.10 seconds');
