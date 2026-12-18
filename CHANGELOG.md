@@ -6,6 +6,13 @@ release.
 
 ## [Unreleased]
 
+- Claude's "trust this folder" prompt can be answered from the phone: the
+  card asks "Is this a project you created or one you trust?" over the
+  folder, with Yes (held, since trust outlasts the answer) and No. Before,
+  it had no answers and the session waited for the desk.
+- The reply sheet opened from the docked question is readable again: its
+  title, the question, the command you approve and the keys under the
+  field were drawn dark on dark.
 - Updates, and the helper the app installs on each machine, come from
   pavanjadhaw/herdr-mobile's releases, the line this app is built from.
   Before, 0.1.83 looked for its helper upstream, found none, and no machine
