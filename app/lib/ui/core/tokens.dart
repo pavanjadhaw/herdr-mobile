@@ -244,7 +244,8 @@ class Ds extends ThemeExtension<Ds> {
     scrim: Color(0x99000000),
     blocked: Color(0xFF161002),
     working: Color(0xFF161002),
-    done: Color(0xFF173C20),
+    // Ink, not green: a green on amber read as dirt (owner, 2026-12-18).
+    done: Color(0xFF161002),
     danger: Color(0xFF6E1407),
     blockedText: Color(0xFF161002),
     dangerText: Color(0xFF6E1407),
