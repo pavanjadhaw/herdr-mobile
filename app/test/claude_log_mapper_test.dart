@@ -464,6 +464,14 @@ void main() {
       expect(_texts(s, MessageRole.user).where((t) => t.contains('task-notification')), isEmpty);
     });
 
+    test("hc's notice about a terminal it runs is not a message from the person", () {
+      // Captured from Claude Code 2.1.352: the notice hc queued mid-turn.
+      const notice =
+          r'''{"parentUuid": "4756eeb1-6d2a-4da3-ae7d-7835ec8aee8f", "isSidechain": false, "attachment": {"type": "queued_command", "prompt": "<hc>t47 is blocked (permission). See: hc read t47</hc>", "source_uuid": "3606e6bc-32b7-4d5e-8264-07e35bac362b", "delivery_id": "da64755c-668e-43d3-98e8-4c4dafbdec6c", "commandMode": "prompt", "origin": {"kind": "human"}, "timestamp": "2026-12-18T04:41:41.151Z", "humanTurn": true}, "type": "attachment", "uuid": "2c9771fb-3522-4e00-a07a-0795b1911a51", "timestamp": "2026-12-18T04:41:41.151Z"}''';
+      final s = _feed(ClaudeLogMapper(), [notice]);
+      expect(_texts(s, MessageRole.user), isEmpty);
+    });
+
     test('failed, killed by the model, and stopped by the person end as what they were', () {
       expect(_run('background-bash-failed').$2.backgroundTasks.single.status, BackgroundStatus.failed);
       expect(_run('background-bash-killed').$2.backgroundTasks.single.status, BackgroundStatus.stopped);
