@@ -321,12 +321,20 @@ class WorkRecord {
         if (_text(c) != null) c as String,
   ];
 
-  /// What the main session is running now (a command's description or text).
+  /// What the main session is running now (a command's description, else its
+  /// text without a leading `cd <dir> &&`, as the desktop's Running now).
   List<String> get running => [
     if (_json['activity'] case {'master': {'commands': final List cs}})
       for (final c in cs)
-        if (c is Map && c['state'] == 'running') _text(c['description']) ?? _text(c['text']) ?? '',
+        if (c is Map && c['state'] == 'running')
+          _text(c['description']) ?? _text(c['text'])?.replaceFirst(_leadingCd, '') ?? '',
   ];
+
+  static final _leadingCd = RegExp(r'''^\s*cd\s+("[^"]*"|'[^']*'|\S+)\s*&&\s*''');
+
+  /// When the work finished: its PR's merge, else the record's `done_at`.
+  DateTime? get doneAt =>
+      _time(_json['pr'] is Map ? (_json['pr'] as Map)['merged_at'] : null) ?? _time(_json['done_at']);
 
   /// Subagents running now.
   int get subagents => switch (_json['activity']) {

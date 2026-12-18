@@ -173,6 +173,29 @@ void main() {
     }
   });
 
+  test('running drops a leading cd, done comes from the merge, else done_at', () {
+    WorkRecord rec(Map<String, Object?> j) => WorkRecord.tryParse({'slug': 's', 'worktree': '/w', ...j})!;
+    final cmds = rec({
+      'activity': {
+        'master': {
+          'commands': [
+            {'state': 'running', 'text': 'cd "/c/my dir" && flutter test'},
+            {'state': 'running', 'text': 'cd /x', 'description': 'Change folder'},
+          ],
+        },
+      },
+    });
+    expect(cmds.running, ['flutter test', 'Change folder']);
+    expect(rec({'done_at': '2026-12-17T21:37:23+0000'}).doneAt, DateTime.utc(2026, 12, 17, 21, 37, 23));
+    expect(
+      rec({
+        'done_at': '2026-12-17T21:37:23+0000',
+        'pr': {'number': 1, 'merged_at': '2026-12-16T10:00:00Z'},
+      }).doneAt,
+      DateTime.utc(2026, 12, 16, 10),
+    );
+  });
+
   test('a PR never looked up says so, not that it has no checks', () {
     expect(ciWord(WorkPr.tryParse({'number': 26})!), 'not checked');
     expect(ciWord(WorkPr.tryParse({'number': 26, 'state': 'open', 'ci': 'none'})!), 'no checks');
