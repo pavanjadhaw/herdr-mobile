@@ -462,7 +462,8 @@ void main() {
     });
 
     test('a listener in use doesn’t stop under a request in flight', () async {
-      const idle = Duration(milliseconds: 400);
+      // Idle time only has to outlast the connect on a busy machine (400 ms did not, in a full run).
+      const idle = Duration(seconds: 1);
       final reading = Completer<void>();
       final release = Completer<void>();
       final fs = FakeFs();
