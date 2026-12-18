@@ -13,6 +13,8 @@ release.
 - The reply sheet opened from the docked question is readable again: its
   title, the question, the command you approve and the keys under the
   field were drawn dark on dark.
+- A session's chat no longer shows hc's notices to the agent (`<hc>t47 is
+  blocked…</hc>`) as messages you sent.
 - Updates, and the helper the app installs on each machine, come from
   pavanjadhaw/herdr-mobile's releases, the line this app is built from.
   Before, 0.1.83 looked for its helper upstream, found none, and no machine
