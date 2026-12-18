@@ -775,15 +775,21 @@ class _SheetPreviewState extends State<_SheetPreview> {
 /// whole address, also when the terminal wrapped it over several lines.
 typedef PreviewLink = ({int line, int start, int end, String url});
 
-final _previewUrl = RegExp(r'https?://[^\s<>"`]+');
+final _previewUrl = RegExp(r'https?://[^\s<>"`]*');
 final _previewUrlGoesOn = RegExp(r'^(\s*)([^\s<>"`]+)');
+
+/// A link ending in one of these is unfinished: an agent's wrapper broke it
+/// there (after `https://`, at a `/`) short of the edge. Not `.` or `?`, which
+/// end sentences as often as they break addresses.
+final _previewUrlUnfinished = RegExp(r'[/\-_=&#%~+]$');
 
 /// Closing punctuation after a link belongs to the sentence, not the address.
 final _previewUrlTrailing = RegExp(r"[.,;:!?)\]']+$");
 
-/// The `http(s)` links in a terminal tail, in order. A link that reaches the
-/// right edge (the widest line) goes on at the start of the next line, as the
-/// terminal wrapped it, and each piece opens the whole address.
+/// The `http(s)` links in a terminal tail, in order. A link that ends its line
+/// and reaches the right edge (the widest line) or is plainly unfinished goes
+/// on at the start of the next line, as it was wrapped, and each piece opens
+/// the whole address.
 ///
 /// shortcut: the edge is guessed from the widest line, so a URL ending a full
 /// line followed by an unspaced word joins it; pass the pane width if that bites.
@@ -798,7 +804,9 @@ List<PreviewLink> previewLinks(List<String> lines) {
       var url = m[0]!;
       final pieces = <PreviewLink>[(line: i, start: m.start, end: m.end, url: '')];
       var j = i;
-      while (j + 1 < lines.length && pieces.last.end == lines[j].trimRight().length && pieces.last.end >= width - 1) {
+      while (j + 1 < lines.length &&
+          pieces.last.end == lines[j].trimRight().length &&
+          (pieces.last.end >= width - 1 || _previewUrlUnfinished.hasMatch(url))) {
         final next = _previewUrlGoesOn.firstMatch(lines[j + 1]);
         if (next == null || next[2]!.startsWith(_previewUrl)) break;
         url += next[2]!;
@@ -814,6 +822,7 @@ List<PreviewLink> previewLinks(List<String> lines) {
         end: math.max(last.start, last.end - (url.length - trimmed.length)),
         url: '',
       ));
+      if (Uri.tryParse(trimmed)?.host.isEmpty ?? true) continue; // a bare `https://`
       for (final p in pieces) {
         if (p.end > p.start) out.add((line: p.line, start: p.start, end: p.end, url: trimmed));
       }
