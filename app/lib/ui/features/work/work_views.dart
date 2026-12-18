@@ -586,24 +586,25 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
           if (r.tickets.isNotEmpty)
             field('Ticket', Text(r.tickets.join(', '), style: Mono.small.copyWith(color: ds.text))),
           if (r.branch.isNotEmpty) field('Branch', Text(r.branch, style: Mono.small.copyWith(color: ds.text))),
-          field(
-            'Progress',
-            shownProgress == null
-                ? Text('no OpenSpec change', style: label)
-                : Text(
-                    [
-                      if (onLanes) ...[
-                        if (lanes.values.where((l) => laneAtWork(l, _session(l))).length case final n when n > 0)
-                          '${countOf(n, 'lane')} running',
-                        '${lanes.values.where((l) => l.state == 'merged' || l.state == 'done').length}/${lanes.length} phases done',
-                      ] else
-                        'phase ${shownProgress.phase}/${shownProgress.phases}',
-                      'tasks ${shownProgress.done}/${shownProgress.total}',
-                      if (shownProgress.verified > 0) 'verified ${shownProgress.verified}',
-                    ].join(' · '),
-                    style: value,
-                  ),
-          ),
+          // Work without an OpenSpec change has no progress to show; saying
+          // so was a line of noise on most sheets (the desktop Board dropped it too).
+          if (shownProgress != null)
+            field(
+              'Progress',
+              Text(
+                [
+                  if (onLanes) ...[
+                    if (lanes.values.where((l) => laneAtWork(l, _session(l))).length case final n when n > 0)
+                      '${countOf(n, 'lane')} running',
+                    '${lanes.values.where((l) => l.state == 'merged' || l.state == 'done').length}/${lanes.length} phases done',
+                  ] else
+                    'phase ${shownProgress.phase}/${shownProgress.phases}',
+                  'tasks ${shownProgress.done}/${shownProgress.total}',
+                  if (shownProgress.verified > 0) 'verified ${shownProgress.verified}',
+                ].join(' · '),
+                style: value,
+              ),
+            ),
           if (phases.isNotEmpty) ...[
             const SizedBox(height: Gap.sm),
             Text(
