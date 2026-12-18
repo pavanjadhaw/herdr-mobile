@@ -299,6 +299,8 @@ as the rex backend does, through the same `backend/feed.rs`.
   person opens a `done` agent, and with `seen:false` for "mark unread" (the one
   lower write, the turn before the last). A terminal carrying `herdr.pinned` has
   `pinned: true` on its pane row, and the board sorts pinned agents first.
+  The labels `work` sets (`work.record`, `work.role`) arrive as `work_record` and
+  `work_role`: they join a session to its record wherever it runs.
   `server.status` passes on `keeps_running_after_logout`: false means the core and
   its agents stop when the last login ends, and the machine's screen says how to
   fix it.
@@ -548,6 +550,8 @@ records, which the board joins to panes by worktree. It is run only when that
 script's text has `cmd_feed` (an older `work` given an unknown word starts an
 agent session), with no argument from the phone, and killed after 10 s
 (`rust/crates/host/src/svc/work.rs`, `app/lib/data/repositories/work_records.dart`).
+What the phone shows of them follows herdr desktop's work mods; `docs/PARITY.md`
+lists each desktop feature, its phone screen and how it was checked.
 
 ### The sign-in terminal
 

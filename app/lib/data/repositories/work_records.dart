@@ -61,10 +61,11 @@ class WorkRecords extends ChangeNotifier {
   /// What [machineId] last said, or null when it never answered.
   MachineWork? of(String machineId) => _read[machineId];
 
-  /// The record for a pane of [machineId] in [cwd], or null.
-  WorkRecord? recordFor(String machineId, String? cwd) {
+  /// The record for pane [paneId] of [machineId] in [cwd], or null; [slug]:
+  /// the record its terminal's `work.record` label names ([workRecordFor]).
+  WorkRecord? recordFor(String machineId, String? cwd, {String? paneId, String? slug}) {
     final read = _read[machineId];
-    return read == null ? null : workRecordFor(read.records, cwd);
+    return read == null ? null : workRecordFor(read.records, cwd, paneId: paneId, slug: slug);
   }
 
   /// Reads every machine again now, one that could not answer included (its

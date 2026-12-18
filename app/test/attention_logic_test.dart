@@ -1324,6 +1324,15 @@ void main() {
       final pane = Pane.fromJson({'pane_id': 'p', 'workspace_id': 'w', 'tab_id': 't', 'completion_seq': 4});
       expect(pane.completionSeq, 4);
       expect(Pane.fromJson(pane.toJson()), pane);
+      final labelled = Pane.fromJson({
+        'pane_id': 'p',
+        'workspace_id': 'w',
+        'tab_id': 't',
+        'work_record': 'r',
+        'work_role': 'pr',
+      });
+      expect((labelled.workRecord, labelled.workRole), ('r', 'pr'));
+      expect(Pane.fromJson(labelled.toJson()), labelled);
       expect(pane.withCompletionSeq(5), isNot(pane));
     });
   });

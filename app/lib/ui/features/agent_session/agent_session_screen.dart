@@ -593,7 +593,11 @@ class _AgentSessionScreenState extends State<AgentSessionScreen> with WidgetsBin
         children: [
           SessionBar(session: widget.session, agent: widget.agent),
           HideWhenCompact(
-            child: WorkStatus(machine: widget.session.machine, cwd: widget.session.cwd),
+            child: WorkStatus(
+              machine: widget.session.machine,
+              cwd: widget.session.cwd,
+              paneId: widget.session.terminalPaneId,
+            ),
           ),
           // What stays (the session ended, failed, an error, a login) takes its
           // own room above the transcript; what passes (connecting, updating,

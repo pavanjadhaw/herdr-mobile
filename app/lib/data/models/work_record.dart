@@ -282,6 +282,19 @@ class WorkRecord {
   String? get laneChange => _json['lane'] is Map ? _text((_json['lane'] as Map)['change']) : null;
   String get laneName => _json['lane'] is Map ? _text((_json['lane'] as Map)['name']) ?? '' : '';
 
+  /// The lead's terminal on the record's machine (`lead: {terminal}`, `t39`):
+  /// the session the person talks to about the work. A lane is never a lead.
+  /// The hc pane id is the terminal's address, so it names the lead's pane.
+  // shortcut: the desktop prefers the `work.role=lead` hc label, which the host
+  // does not send the phone; `work handoff` moves both, so the record suffices.
+  // Records written before denkit stored the address hold hc's whole JSON
+  // there: anything that is not an address (`t69`) names no lead.
+  String? get leadTerminal =>
+      switch (laneParent == null && _json['lead'] is Map ? _text((_json['lead'] as Map)['terminal']) : null) {
+        final t? when RegExp(r'^[A-Za-z0-9._:/-]{1,64}$').hasMatch(t) => t,
+        _ => null,
+      };
+
   /// The OpenSpec changes the record is linked to.
   List<String> get openspec => [
     if (_json['openspec'] case final List l)
@@ -317,9 +330,10 @@ class WorkRecord {
         if (c is Map && c['state'] == 'running') _text(c['description']) ?? _text(c['text']) ?? '',
   ];
 
-  /// Subagents running now.
+  /// Subagents running now: `state: running`, as the desktop's Running now
+  /// counts them (the feed carries only running ones since denkit's feed cut).
   int get subagents => switch (_json['activity']) {
-    {'subagents': final List s} => s.where((a) => a is Map && (a['state'] == null || a['state'] == 'running')).length,
+    {'subagents': final List s} => s.where((a) => a is Map && a['state'] == 'running').length,
     _ => 0,
   };
 
@@ -341,9 +355,33 @@ String normWorkPath(String? p) {
   return s;
 }
 
-/// The record of the worktree [cwd] is in: the longest worktree path that
-/// holds it, the more recently updated one on a tie. Null when none does.
-WorkRecord? workRecordFor(Iterable<WorkRecord> records, String? cwd) {
+/// The record a pane belongs to, in the desktop's order (388a878): the one its
+/// terminal's `work.record` label ([slug]) names, else the record of the
+/// worktree [cwd] is in (the longest worktree path that holds it, the more
+/// recently updated one on a tie), else the live record pane [paneId] leads.
+/// Null when none does.
+WorkRecord? workRecordFor(Iterable<WorkRecord> records, String? cwd, {String? paneId, String? slug}) {
+  // The label holds wherever the session runs: `work resume --run` typed
+  // outside the worktree, a blocked record's session elsewhere (desktop ca755e7).
+  if (slug != null) {
+    for (final r in records) {
+      if (r.slug == slug) return r;
+    }
+  }
+  return _byFolder(records, cwd) ?? _ledBy(records, paneId);
+}
+
+// After the folder: hc reuses terminal ids, and a stale lead.terminal could
+// pull an unrelated tab onto its record (desktop 388a878).
+WorkRecord? _ledBy(Iterable<WorkRecord> records, String? paneId) {
+  if (paneId == null) return null;
+  for (final r in records) {
+    if (r.status != 'done' && r.leadTerminal == paneId) return r;
+  }
+  return null;
+}
+
+WorkRecord? _byFolder(Iterable<WorkRecord> records, String? cwd) {
   final n = normWorkPath(cwd);
   if (n.isEmpty) return null;
   WorkRecord? best;
@@ -380,11 +418,12 @@ DateTime? _time(Object? v) => v is String ? DateTime.tryParse(v) : null;
 // session on it), else a record. Grouped by record fields only, never by
 // parsing branch names (a lane's branch is `<base>--<phase>`).
 
-/// The group [r] belongs to: `c:<change>` or `r:<worktree>`; null without a record.
+/// The group [r] belongs to: `c:<repo>|<change>` (a change name can repeat
+/// across repos, desktop 717cbf2) or `r:<worktree>`; null without a record.
 String? workGroupKey(WorkRecord? r) {
   if (r == null) return null;
   final change = r.laneChange ?? r.openspec.firstOrNull;
-  return change != null ? 'c:$change' : 'r:${normWorkPath(r.worktree)}';
+  return change != null ? 'c:${r.repo}|$change' : 'r:${normWorkPath(r.worktree)}';
 }
 
 /// The record a group is about: its lane's parent in [all] (the machine's

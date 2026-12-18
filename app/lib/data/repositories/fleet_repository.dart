@@ -189,7 +189,7 @@ class FleetRepository extends ChangeNotifier {
       workspace: c.snapshot.workspace(p.workspaceId),
       sessionName: names.nameFor(machineId, paneId, FleetAgent.logPathOf(p)),
       lastActive: names.lastActiveFor(machineId, paneId, FleetAgent.logPathOf(p)),
-      work: work.recordFor(machineId, p.cwd),
+      work: work.recordFor(machineId, p.cwd, paneId: p.id, slug: p.workRecord),
     );
   }
 
@@ -206,7 +206,7 @@ class FleetRepository extends ChangeNotifier {
             workspace: c.snapshot.workspace(p.workspaceId),
             sessionName: names.nameFor(c.profile.id, p.id, FleetAgent.logPathOf(p)),
             lastActive: names.lastActiveFor(c.profile.id, p.id, FleetAgent.logPathOf(p)),
-            work: work.recordFor(c.profile.id, p.cwd),
+            work: work.recordFor(c.profile.id, p.cwd, paneId: p.id, slug: p.workRecord),
           ),
     ];
     out.sort((a, b) {

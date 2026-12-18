@@ -789,22 +789,20 @@ void main() {
         },
       },
     );
-    final base = rec(
-      'base',
-      extra: {
-        'openspec': ['export'],
-        'phases': [
-          for (final id in ['1', '2', '3'])
-            {
-              'id': id,
-              'name': '$id. Unit: p$id',
-              'tasks': [
-                {'id': '$id.1', 'text': 't', 'checked': false},
-              ],
-            },
-        ],
-      },
-    );
+    final baseExtra = <String, Object?>{
+      'openspec': ['export'],
+      'phases': [
+        for (final id in ['1', '2', '3'])
+          {
+            'id': id,
+            'name': '$id. Unit: p$id',
+            'tasks': [
+              {'id': '$id.1', 'text': 't', 'checked': false},
+            ],
+          },
+      ],
+    };
+    final base = rec('base', extra: baseExtra);
 
     AgentRowData row(String key, AgentStatus status, {WorkRecord? work, int ago = 5}) => (
       key: key,
@@ -824,7 +822,8 @@ void main() {
     String lineOf(AgentEntry e) => switch (e) {
       AgentHeader(:final status) => 'h:${status.name}',
       WorkGroupLine(:final group) => 'g:${group.base.slug}:${group.count}',
-      AgentLine(:final agent, :final name) => name == null ? agent.key : '${agent.key}=$name',
+      AgentLine(:final agent, :final name, :final word) =>
+        '${name == null ? agent.key : '${agent.key}=$name'}${word == null ? '' : ' [$word]'}',
       _ => '?',
     };
 
@@ -885,9 +884,77 @@ void main() {
       );
       final e = boardEntries(layout);
       final g = e.whereType<WorkGroupLine>().single.group;
-      expect(e.map(lineOf), ['h:working', 'g:base:2', 'rev=Unit: l1 · reviewing', 'b=pane b']);
+      expect(e.map(lineOf), ['h:working', 'g:base:2', 'rev=Unit: l1 [reviewing]', 'b=pane b']);
       expect(g.running, 1, reason: 'reviewing is at work, merged is not');
       expect([for (final l in g.lanes) '${l.id}:${l.state}'], ['2:merged', '3:waiting']);
+    });
+
+    test('a running lane whose session stopped says stopped, a working one says nothing', () {
+      final lane = rec(
+        'l1',
+        extra: {
+          'lane': {
+            'parent': 'base',
+            'change': 'export',
+            'phases': ['1'],
+            'name': '1. Unit: l1',
+            'state': 'running',
+          },
+        },
+      );
+      List<String> lines(AgentStatus s) => boardEntries(
+        boardLayout(
+          [row('impl', s, work: lane), row('b', AgentStatus.idle, work: base)],
+          const [],
+          attention,
+          now: noon,
+          records: {
+            m.profile.id: [base, lane],
+          },
+        ),
+      ).map(lineOf).toList();
+      expect(lines(AgentStatus.done), contains('impl=Unit: l1 [stopped]'));
+      expect(lines(AgentStatus.working), contains('impl=Unit: l1'));
+    });
+
+    test('the lead comes first and says lead; needs you still wins; a lane is never the lead', () {
+      // The record names the lead by its terminal, which is the hc pane id.
+      final led = rec(
+        'base',
+        extra: {
+          ...baseExtra,
+          'lead': {'terminal': 'b', 'machine': 'ubuntu'},
+        },
+      );
+      final lanePaneB = rec(
+        'l1',
+        extra: {
+          'lane': {
+            'parent': 'base',
+            'change': 'export',
+            'phases': ['1'],
+            'name': '1. Unit: l1',
+          },
+          'lead': {'terminal': 'w'},
+        },
+      );
+      List<String> lines(AgentStatus lead, AgentStatus other) => boardEntries(
+        boardLayout(
+          [row('w', other, work: lanePaneB), row('b', lead, work: led)],
+          const [],
+          attention,
+          now: noon,
+          records: {
+            m.profile.id: [led, lanePaneB],
+          },
+        ),
+      ).map(lineOf).toList();
+      // Idle lead before a working lane: the lead leads its group.
+      expect(lines(AgentStatus.idle, AgentStatus.working), ['h:working', 'g:base:2', 'b=pane b [lead]', 'w=Unit: l1']);
+      // A lane waiting for the person goes first.
+      expect(lines(AgentStatus.idle, AgentStatus.blocked), ['h:blocked', 'g:base:2', 'w=Unit: l1', 'b=pane b [lead]']);
+      // The lead waiting: first, and the section says needs you, not the word.
+      expect(lines(AgentStatus.blocked, AgentStatus.working), ['h:blocked', 'g:base:2', 'b=pane b', 'w=Unit: l1']);
     });
 
     test('the header opens the loudest session', () {

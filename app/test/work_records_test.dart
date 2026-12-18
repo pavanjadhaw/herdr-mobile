@@ -111,6 +111,31 @@ void main() {
       expect(workRecordFor([_rec('none', null)], '/src'), isNull);
     });
 
+    test('a label names the record before the folder; a lead is its record outside any', () {
+      Map<String, Object?> lead(String t) => {
+        'lead': {'terminal': t},
+      };
+      final recs = [
+        _rec('main', '/src/app'),
+        _rec('led', '/src/app.feat-x', extra: lead('t69')),
+        _rec('over', '/src/app.old', extra: {'status': 'done', ...lead('t70')}),
+      ];
+      expect(
+        workRecordFor(recs, '/src/app', paneId: 't69', slug: 'led')?.slug,
+        'led',
+        reason: 'resumed outside its worktree',
+      );
+      expect(workRecordFor(recs, '/home', paneId: 't69')?.slug, 'led', reason: 'no label, no worktree: the lead');
+      expect(
+        workRecordFor(recs, '/src/app', paneId: 't69')?.slug,
+        'main',
+        reason: 'a reused id never beats the folder',
+      );
+      expect(workRecordFor(recs, '/src/app', slug: 'gone')?.slug, 'main', reason: 'a label naming no record');
+      expect(workRecordFor(recs, '/src/app', paneId: 't70')?.slug, 'main', reason: 'done work leads nothing');
+      expect(workRecordFor(recs, '/src/app', paneId: 't1')?.slug, 'main');
+    });
+
     test('Windows and WSL spellings of one folder match', () {
       final recs = [_rec('win', r'C:\Src\App\')];
       expect(workRecordFor(recs, '/mnt/c/src/app/lib')?.slug, 'win');
@@ -211,6 +236,46 @@ void main() {
     expect(c, isNot(a));
     expect(c.running, ['pnpm test']);
     expect(WorkRecord.tryParse({'title': 'no slug'}), isNull);
+  });
+
+  test('a lead terminal is an address; hc JSON from older records names no lead', () {
+    expect(
+      _rec(
+        'x',
+        '/src',
+        extra: {
+          'lead': {'terminal': 't69', 'machine': 'ichi'},
+        },
+      ).leadTerminal,
+      't69',
+    );
+    expect(
+      _rec(
+        'x',
+        '/src',
+        extra: {
+          'lead': {'terminal': '{"address":"t69","state":"live"}'},
+        },
+      ).leadTerminal,
+      isNull,
+    );
+  });
+
+  test('only running subagents count, as the desktop\'s Running now', () {
+    final r = _rec(
+      'x',
+      '/src',
+      extra: {
+        'activity': {
+          'subagents': [
+            {'state': 'running', 'type': 'Explore'},
+            {'state': 'done', 'type': 'Explore'},
+            {'type': 'Explore'},
+          ],
+        },
+      },
+    );
+    expect(r.subagents, 1);
   });
 
   group('the fleet', () {
@@ -365,6 +430,7 @@ void main() {
     // Its own lane is open: its task shows, the others' do not.
     expect(find.textContaining('Task of Ui'), findsOneWidget);
     expect(find.textContaining('Task of Api'), findsNothing);
+    expect(find.text('Ticket'), findsNothing, reason: 'no row for a ticket that is not there');
     await teardownUi(tester, h);
   });
 }

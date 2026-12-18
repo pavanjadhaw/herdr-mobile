@@ -249,7 +249,7 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
                   _Subtitle(text: a.subtitle),
                   if (a.meta.isNotEmpty) _Subtitle(text: a.meta, quiet: true),
                   if (stackTime) StateTime(agent: a),
-                  if (a.work case final work?) WorkLine(record: work, machine: a.machine),
+                  if (a.work case final work?) WorkLine(record: work, machine: a.machine, paneId: a.paneId),
                   const SizedBox(height: Gap.md),
                   if (prompt != null) ...[
                     QuestionWash(
@@ -413,9 +413,12 @@ class _Header extends StatelessWidget {
 /// at all claims nothing. Screen readers hear the words ("needs you, 4
 /// minutes").
 class StateTime extends StatelessWidget {
-  const StateTime({super.key, required this.agent});
+  const StateTime({super.key, required this.agent, this.word});
 
   final AgentRowData agent;
+
+  /// Said in place of the time: a work group's `lead` or lane state.
+  final String? word;
 
   @override
   Widget build(BuildContext context) {
@@ -433,6 +436,7 @@ class StateTime extends StatelessWidget {
       ),
     );
     if (agent.stale) return label('offline', 'offline');
+    if (word case final w?) return label(w, w);
     if (agent.quietMinutes > 0) {
       // design-lint: allow(raw-duration) a count of minutes the machine measured, not a timer
       final quiet = Duration(minutes: agent.quietMinutes);
@@ -622,11 +626,14 @@ void openAgentRow(BuildContext context, AgentRowData agent, Preconnect? hold) {
 /// The dense two-line row (the old list), with the same time-in-state label.
 /// In a work group, one line: [name] only, the group's header says the rest.
 class AgentCompactRow extends StatelessWidget {
-  const AgentCompactRow({super.key, required this.agent, required this.divider, this.name, this.onClose});
+  const AgentCompactRow({super.key, required this.agent, required this.divider, this.name, this.word, this.onClose});
 
   final AgentRowData agent;
   final bool divider;
   final String? name;
+
+  /// In a work group: the word in the time slot ([StateTime.word]).
+  final String? word;
 
   /// The swipe's Close, for a row of a work group that can be closed.
   final VoidCallback? onClose;
@@ -664,12 +671,12 @@ class AgentCompactRow extends StatelessWidget {
               subtitle2: name != null ? null : agent.meta,
               below: name != null || agent.work == null
                   ? null
-                  : WorkLine(record: agent.work!, machine: agent.machine, showNow: false),
+                  : WorkLine(record: agent.work!, machine: agent.machine, showNow: false, paneId: agent.paneId),
               titleMaxLines: name != null ? 1 : 2,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  StateTime(agent: agent),
+                  StateTime(agent: agent, word: word),
                   if (sel.active) ...[
                     const SizedBox(width: Gap.sm),
                     SelectMark(selected: sel.selected, size: IconSize.bar),

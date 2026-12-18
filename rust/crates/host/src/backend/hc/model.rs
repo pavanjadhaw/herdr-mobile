@@ -426,6 +426,17 @@ fn pane_view(space: &str, tab: &str, record: &Value) -> Option<PaneView> {
     if pinned(record) {
         j.insert("pinned".into(), json!(true));
     }
+    // `work` names a record's lead and pull request sessions on the terminal
+    // (work.record, work.role): the phone joins them to their record by it.
+    for (label, key) in [("work.record", "work_record"), ("work.role", "work_role")] {
+        if let Some(v) = record
+            .pointer(&format!("/labels/{label}"))
+            .and_then(Value::as_str)
+            .filter(|v| !v.is_empty())
+        {
+            j.insert(key.into(), json!(v));
+        }
+    }
     if let Some(session) = record.get("agent_session").filter(|s| s.is_object()) {
         j.insert("agent_session".into(), session.clone());
     }
@@ -850,6 +861,21 @@ mod tests {
         assert_eq!(pane(json!({"herdr.pinned": "1"}))["pinned"], true);
         assert!(pane(json!({"herdr.pinned": ""})).get("pinned").is_none());
         assert!(pane(json!({})).get("pinned").is_none());
+    }
+
+    #[test]
+    fn work_labels_name_the_record_and_role_of_a_terminal() {
+        let pane = |labels: Value| {
+            pane_view("sp", "tb", &term("t1", &json!({"labels": labels})))
+                .expect("pane")
+                .json
+        };
+        let p = pane(json!({"work.record": "lanes-walk", "work.role": "pr"}));
+        assert_eq!(p["work_record"], "lanes-walk");
+        assert_eq!(p["work_role"], "pr");
+        // `work` clears a previous lead's labels by setting them empty.
+        let cleared = pane(json!({"work.record": "", "work.role": ""}));
+        assert!(cleared.get("work_record").is_none() && cleared.get("work_role").is_none());
     }
 
     #[test]
