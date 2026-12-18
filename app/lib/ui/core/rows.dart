@@ -112,6 +112,7 @@ class ListRow extends StatelessWidget {
     this.leadingExtent = 32,
     this.leadingOnTitle = true,
     this.subtitle,
+    this.subtitleKeep,
     this.subtitle2,
     this.below,
     this.trailing,
@@ -135,6 +136,11 @@ class ListRow extends StatelessWidget {
   /// the whole text block, which suits a tall icon tile.
   final bool leadingOnTitle;
   final String? subtitle;
+
+  /// The end of a one-line [subtitle] kept whole when the line is cut (a board
+  /// row's `claude · opus 5.5`): the text before it takes the ellipsis. Not
+  /// when it would take over half the line (a narrow screen, large text).
+  final String? subtitleKeep;
 
   /// A third, quieter line. Screens usually fold it into [subtitle].
   final String? subtitle2;
@@ -189,10 +195,10 @@ class ListRow extends StatelessWidget {
         if (subtitle != null && subtitle!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: Gap.hair),
-            child: Text(
-              subtitle!,
+            child: _KeepEnd(
+              text: subtitle!,
+              keep: subtitleMaxLines == 1 ? subtitleKeep : null,
               maxLines: subtitleMaxLines,
-              overflow: TextOverflow.ellipsis,
               style: Type.secondary.copyWith(color: dim ? ds.textMuted : subtitleColor ?? ds.textSecondary),
             ),
           ),
@@ -608,4 +614,52 @@ class Caret extends StatelessWidget {
       child: Icon(LucideIcons.chevronRight, size: IconSize.row, color: context.ds.textTertiary),
     ),
   );
+}
+
+/// [text] on [maxLines] lines with an ellipsis, except that its end [keep]
+/// stays whole on one line: when it does not fit, the part before [keep] is
+/// cut instead. Falls back to the plain cut when [keep] would take over half.
+class _KeepEnd extends StatelessWidget {
+  const _KeepEnd({required this.text, required this.keep, required this.maxLines, required this.style});
+
+  final String text;
+  final String? keep;
+  final int maxLines;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget plain() => Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style);
+    final k = keep;
+    if (k == null || k.isEmpty || k.length >= text.length || !text.endsWith(k)) return plain();
+    final tail = text.substring(text.length - k.length - (text.endsWith(' · $k') ? 3 : 0));
+    final head = text.substring(0, text.length - tail.length);
+    return LayoutBuilder(
+      builder: (context, box) {
+        double width(String s) {
+          final p = TextPainter(
+            text: TextSpan(text: s, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final w = p.width;
+          p.dispose();
+          return w;
+        }
+
+        if (width(text) <= box.maxWidth) return plain();
+        final tw = width(tail);
+        if (tw > box.maxWidth / 2) return plain();
+        return Row(
+          children: [
+            Flexible(
+              child: Text(head, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+            ),
+            Text(tail, maxLines: 1, softWrap: false, style: style),
+          ],
+        );
+      },
+    );
+  }
 }

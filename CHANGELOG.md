@@ -6,6 +6,8 @@ release.
 
 ## [Unreleased]
 
+- A board row keeps its agent and model whole (`claude · opus 5.5`) and
+  cuts the long folder or branch before them instead.
 - Claude's "trust this folder" prompt can be answered from the phone: the
   card asks "Is this a project you created or one you trust?" over the
   folder, with Yes (held, since trust outlasts the answer) and No. Before,
